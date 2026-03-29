@@ -39,8 +39,8 @@ frontend (React + Vite + Tailwind)  ←→  backend (Spring Boot)
 ### 1. Clone and start
 
 ```bash
-git clone <repo-url>
-cd website
+git clone [<repo-url>](https://github.com/SyedNaveedM/DevCollab)
+cd DevCollab
 docker compose up --build
 ```
 
