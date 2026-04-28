@@ -1,4 +1,4 @@
-# DevCollab 🚀
+# DevCollab 
 
 > A modern full-stack developer collaboration platform — Kanban boards, real-time updates, AI assistance, and more.
 
@@ -7,20 +7,20 @@
 ![Stack](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql)
 ![Stack](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker)
 
-## ✨ Features
+## Features
 
 | Feature                  | Description                                              |
 | ------------------------ | -------------------------------------------------------- |
-| 🔐 **JWT Auth**          | Secure login and registration with access/refresh tokens |
-| 📋 **Kanban Board**      | Task management with drag-and-drop support               |
-| ⚡ **Real-time Updates**  | WebSocket-based task synchronization across users        |
-| 🤖 **AI Assistant**      | Gemini-powered task suggestions and code review          |
-| 📊 **Project Dashboard** | Live stats, progress tracking, and member overview       |
-| 🔑 **Role-Based Access** | OWNER and MEMBER roles per project                       |
+| **JWT Auth**          | Secure login and registration with access/refresh tokens |
+| **Kanban Board**      | Task management with drag-and-drop support               |
+| **Real-time Updates**  | WebSocket-based task synchronization across users        |
+| **AI Assistant**      | Gemini-powered task suggestions and code review          |
+| **Project Dashboard** | Live stats, progress tracking, and member overview       |
+| **Role-Based Access** | OWNER and MEMBER roles per project                       |
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 frontend (React + Vite + Tailwind)  ←→  backend (Spring Boot)
@@ -30,7 +30,7 @@ frontend (React + Vite + Tailwind)  ←→  backend (Spring Boot)
 
 ---
 
-## 🚀 Quick Start with Docker
+## Quick Start with Docker
 
 ### Prerequisites
 
@@ -66,7 +66,7 @@ docker compose up --build
 
 ---
 
-## 💻 Local Development (without Docker)
+## Local Development (without Docker)
 
 ### Backend
 
@@ -98,7 +98,7 @@ npm run dev
 
 ---
 
-## 📡 API Reference
+## API Reference
 
 ### Authentication
 
@@ -151,7 +151,7 @@ npm run dev
 
 ---
 
-## 🗂️ Project Structure
+## Project Structure
 
 ```
 website/
@@ -180,7 +180,7 @@ website/
 
 ---
 
-## 🔧 Environment Variables
+## Environment Variables
 
 ### Backend
 
@@ -200,7 +200,7 @@ website/
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 ### Backend
 
