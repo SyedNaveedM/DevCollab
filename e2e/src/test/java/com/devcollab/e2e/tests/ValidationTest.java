@@ -1,10 +1,15 @@
 package com.devcollab.e2e.tests;
 
+import com.devcollab.e2e.pages.DashboardPage;
+import com.devcollab.e2e.pages.KanbanBoard;
+import com.devcollab.e2e.pages.ProjectPage;
 import com.devcollab.e2e.pages.RegisterPage;
+import com.devcollab.e2e.pages.TaskModal;
 import com.devcollab.e2e.support.Api;
 import com.devcollab.e2e.support.BaseTest;
 import com.devcollab.e2e.support.TestData;
 import com.devcollab.e2e.support.TestData.NewUser;
+import com.devcollab.e2e.support.TestUser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
@@ -17,6 +22,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -108,6 +114,163 @@ class ValidationTest extends BaseTest {
         // The server says which field failed, but the page only shows "Request validation failed" (B10).
         String shown = firstToastText();
         assertTrue(shown.toLowerCase().contains("name"), "error toast should mention the name, but was: " + shown);
+    }
+
+    @Test
+    @DisplayName("VAL-06: A project with an empty name is blocked by the browser and sends no request")
+    void createProjectWithEmptyName() {
+        DashboardPage dashboard = openDashboard(registerUser());
+        List<String> requests = watchApi("POST", "/projects");
+
+        dashboard.newProjectButton.click();
+        dashboard.createProjectButton.click();
+
+        assertInvalid(dashboard.projectNameInput);
+        assertNoRequestSent(requests);
+        assertThat(dashboard.projectModal).isVisible();
+    }
+
+    static Stream<Arguments> rejectedProjects() {
+        return Stream.of(
+                Arguments.of("a name of 1 character", "A", ""),
+                Arguments.of("a name of only spaces", "   ", ""),
+                Arguments.of("a name of 201 characters", "N".repeat(201), ""),
+                Arguments.of("a description of 2001 characters", "Valid name", "D".repeat(2001)));
+    }
+
+    @ParameterizedTest(name = "VAL-06: A project with {0} is rejected and the modal keeps the input")
+    @MethodSource("rejectedProjects")
+    void createProjectRejected(String description, String name, String projectDescription) {
+        TestUser user = registerUser();
+        DashboardPage dashboard = openDashboard(user);
+
+        Response response = waitForApi("POST", "/projects",
+                () -> dashboard.createProject(name, projectDescription));
+
+        assertEquals(400, response.status());
+        assertThat(toast("Failed to create project")).isVisible();
+        assertThat(dashboard.projectModal).isVisible();
+        assertThat(dashboard.projectNameInput).hasValue(name);
+        assertEquals(0, db.count("SELECT COUNT(*) FROM projects WHERE owner_id = ?", user.id()));
+    }
+
+    static Stream<Arguments> acceptedProjects() {
+        return Stream.of(
+                Arguments.of("a name of 2 characters", "Ab", ""),
+                Arguments.of("a name of 200 characters", "N".repeat(200), ""),
+                Arguments.of("a description of 2000 characters", "Valid name", "D".repeat(2000)));
+    }
+
+    @ParameterizedTest(name = "VAL-06: A project with {0} is accepted")
+    @MethodSource("acceptedProjects")
+    void createProjectAccepted(String description, String name, String projectDescription) {
+        TestUser user = registerUser();
+        DashboardPage dashboard = openDashboard(user);
+
+        dashboard.createProject(name, projectDescription);
+
+        assertThat(toast("Project created!")).isVisible();
+        Map<String, Object> row = db.one("SELECT * FROM projects WHERE owner_id = ?", user.id()).orElseThrow();
+        assertEquals(name, row.get("name"));
+        assertEquals(projectDescription, row.get("description"));
+    }
+
+    static Stream<Arguments> blankTitles() {
+        return Stream.of(Arguments.of("empty", ""), Arguments.of("only spaces", "   "));
+    }
+
+    @ParameterizedTest(name = "VAL-07: An inline task title that is {0} sends no request")
+    @MethodSource("blankTitles")
+    void addBlankTaskInline(String description, String title) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        KanbanBoard board = openBoard(user, projectId);
+        List<String> requests = watchApi("POST", "/projects/" + projectId + "/tasks");
+
+        board.startAdding("TODO");
+        board.newTaskInput.fill(title);
+        board.newTaskInput.press("Enter");
+        board.column("TODO").getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("Add").setExact(true)).click();
+
+        assertNoRequestSent(requests);
+        assertThat(board.newTaskInput).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+    }
+
+    static Stream<Arguments> rejectedTaskTitles() {
+        return Stream.of(Arguments.of("1 character", "A"), Arguments.of("501 characters", "T".repeat(501)));
+    }
+
+    @ParameterizedTest(name = "VAL-08: A task title of {0} is rejected and the input keeps the text")
+    @MethodSource("rejectedTaskTitles")
+    void addTaskWithInvalidTitle(String description, String title) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        KanbanBoard board = openBoard(user, projectId);
+
+        Response response = waitForApi("POST", "/projects/" + projectId + "/tasks", () -> board.addTask("TODO", title));
+
+        assertEquals(400, response.status());
+        assertThat(toast("Failed to create task")).isVisible();
+        assertThat(board.newTaskInput).hasValue(title);
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+    }
+
+    static Stream<Arguments> acceptedTaskTitles() {
+        return Stream.of(Arguments.of("2 characters", "Ab"), Arguments.of("500 characters", "T".repeat(500)));
+    }
+
+    @ParameterizedTest(name = "VAL-08: A task title of {0} is accepted [B17 for 500]")
+    @MethodSource("acceptedTaskTitles")
+    void addTaskWithBoundaryTitle(String description, String title) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        KanbanBoard board = openBoard(user, projectId);
+
+        Response response = waitForApi("POST", "/projects/" + projectId + "/tasks", () -> board.addTask("TODO", title));
+
+        // Validation allows 500 characters but tasks.title is varchar(255), so the insert fails with 500 (B17).
+        assertEquals(201, response.status());
+        assertThat(toast("Task created!")).isVisible();
+        assertEquals(title, db.one("SELECT title FROM tasks WHERE project_id = ?", projectId).orElseThrow().get("title"));
+    }
+
+    @ParameterizedTest(name = "VAL-09: Saving a task title that is {0} is rejected and the modal stays in edit mode")
+    @MethodSource("blankTitles")
+    void editTaskToBlankTitle(String description, String title) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String original = TestData.newTaskTitle();
+        long taskId = api.as(user).createTask(projectId, Map.of("title", original)).get("id").asLong();
+        KanbanBoard board = openBoard(user, projectId);
+        board.card(original).click();
+        TaskModal modal = new TaskModal(page);
+        modal.editButton.click();
+        modal.titleInput.fill(title);
+
+        Response response = waitForApi("PUT", "/projects/" + projectId + "/tasks/" + taskId, modal::save);
+
+        assertEquals(400, response.status());
+        assertThat(toast("Failed to update task")).isVisible();
+        assertThat(modal.saveButton).isVisible();
+        assertEquals(original, db.taskById(taskId).orElseThrow().get("title"));
+    }
+
+    private DashboardPage openDashboard(TestUser user) {
+        openLoggedInAs(user);
+        return new DashboardPage(page).open();
+    }
+
+    private long createProject(TestUser user) {
+        return api.as(user).createProject(TestData.newProjectName(), null).get("id").asLong();
+    }
+
+    private KanbanBoard openBoard(TestUser user, long projectId) {
+        openLoggedInAs(user);
+        new ProjectPage(page).open(projectId);
+        KanbanBoard board = new KanbanBoard(page);
+        assertThat(board.column("TODO")).isVisible();
+        return board;
     }
 
     // Error toasts vanish after a few seconds, so read the text as soon as one appears.
