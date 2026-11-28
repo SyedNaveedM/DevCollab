@@ -130,6 +130,8 @@ public class TaskService {
         taskRepository.delete(task);
         messagingTemplate.convertAndSend("/topic/projects/" + projectId,
                 new WebSocketEvent("TASK_DELETED", taskId));
+
+        activityService.log("DELETED", "TASK", task.getId(), task.getTitle(), findUser(userId), task.getProject());
     }
 
     private void ensureProjectMember(Long projectId, Long userId) {
