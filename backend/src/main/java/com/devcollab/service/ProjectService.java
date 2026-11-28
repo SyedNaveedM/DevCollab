@@ -75,9 +75,7 @@ public class ProjectService {
 
         project.setName(request.getName());
         if (request.getDescription() != null) project.setDescription(request.getDescription());
-        if (request.getStatus() != null) {
-            project.setStatus(Project.ProjectStatus.valueOf(request.getStatus().toUpperCase()));
-        }
+        if (request.getStatus() != null) project.setStatus(request.getStatus());
 
         projectRepository.save(project);
         activityService.log("UPDATED", "PROJECT", project.getId(), project.getName(), findUser(userId), project);

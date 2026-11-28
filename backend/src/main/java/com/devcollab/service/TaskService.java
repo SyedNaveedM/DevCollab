@@ -73,10 +73,8 @@ public class TaskService {
         Task task = Task.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
-                .status(request.getStatus() != null ?
-                        Task.TaskStatus.valueOf(request.getStatus().toUpperCase()) : Task.TaskStatus.TODO)
-                .priority(request.getPriority() != null ?
-                        Task.TaskPriority.valueOf(request.getPriority().toUpperCase()) : Task.TaskPriority.MEDIUM)
+                .status(request.getStatus() != null ? request.getStatus() : Task.TaskStatus.TODO)
+                .priority(request.getPriority() != null ? request.getPriority() : Task.TaskPriority.MEDIUM)
                 .project(project)
                 .reporter(reporter)
                 .dueDate(request.getDueDate())
@@ -104,10 +102,8 @@ public class TaskService {
 
         task.setTitle(request.getTitle());
         if (request.getDescription() != null) task.setDescription(request.getDescription());
-        if (request.getStatus() != null)
-            task.setStatus(Task.TaskStatus.valueOf(request.getStatus().toUpperCase()));
-        if (request.getPriority() != null)
-            task.setPriority(Task.TaskPriority.valueOf(request.getPriority().toUpperCase()));
+        if (request.getStatus() != null) task.setStatus(request.getStatus());
+        if (request.getPriority() != null) task.setPriority(request.getPriority());
         if (request.isDueDatePresent()) task.setDueDate(request.getDueDate());
         if (request.getPosition() != null) task.setPosition(request.getPosition());
         if (request.isAssigneeIdPresent()) {
