@@ -47,7 +47,7 @@ public class TaskController {
                                                  @PathVariable Long taskId,
                                                  @AuthenticationPrincipal UserDetails userDetails) {
         User user = userService.getUserEntityByEmail(userDetails.getUsername());
-        return ResponseEntity.ok(taskService.getTask(taskId, user.getId()));
+        return ResponseEntity.ok(taskService.getTask(projectId, taskId, user.getId()));
     }
 
     @PostMapping
@@ -64,7 +64,7 @@ public class TaskController {
                                                     @Valid @RequestBody TaskRequest request,
                                                     @AuthenticationPrincipal UserDetails userDetails) {
         User user = userService.getUserEntityByEmail(userDetails.getUsername());
-        return ResponseEntity.ok(taskService.updateTask(taskId, request, user.getId()));
+        return ResponseEntity.ok(taskService.updateTask(projectId, taskId, request, user.getId()));
     }
 
     @DeleteMapping("/{taskId}")

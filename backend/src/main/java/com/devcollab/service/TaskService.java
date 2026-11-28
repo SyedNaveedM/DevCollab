@@ -52,10 +52,9 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public TaskResponse getTask(Long taskId, Long userId) {
-        Task task = findTask(taskId);
-        projectAccess.ensureMember(task.getProject().getId(), userId);
-        return mapToResponse(task);
+    public TaskResponse getTask(Long projectId, Long taskId, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
+        return mapToResponse(findTaskInProject(projectId, taskId));
     }
 
     @Transactional
@@ -90,9 +89,9 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse updateTask(Long taskId, TaskRequest request, Long userId) {
-        Task task = findTask(taskId);
-        projectAccess.ensureMember(task.getProject().getId(), userId);
+    public TaskResponse updateTask(Long projectId, Long taskId, TaskRequest request, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
+        Task task = findTaskInProject(projectId, taskId);
 
         task.setTitle(request.getTitle());
         if (request.getDescription() != null) task.setDescription(request.getDescription());
@@ -117,8 +116,8 @@ public class TaskService {
 
     @Transactional
     public void deleteTask(Long projectId, Long taskId, Long userId) {
-        Task task = findTask(taskId);
         projectAccess.ensureMember(projectId, userId);
+        Task task = findTaskInProject(projectId, taskId);
         taskRepository.delete(task);
         messagingTemplate.convertAndSend("/topic/projects/" + projectId,
                 new WebSocketEvent("TASK_DELETED", taskId));
@@ -134,9 +133,10 @@ public class TaskService {
         return assignee;
     }
 
-    private Task findTask(Long id) {
-        return taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    // A task is only reachable through the project it belongs to, so a task from another project is "not found".
+    private Task findTaskInProject(Long projectId, Long taskId) {
+        return taskRepository.findByIdAndProjectId(taskId, projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
     }
 
     private Project findProject(Long id) {
