@@ -1,5 +1,6 @@
 package com.devcollab.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -24,4 +25,21 @@ public class TaskRequest {
     private LocalDate dueDate;
 
     private Integer position;
+
+    // Tell an explicit null (clear the field) apart from a field left out of the request (keep it).
+    @JsonIgnore
+    private boolean assigneeIdPresent;
+
+    @JsonIgnore
+    private boolean dueDatePresent;
+
+    public void setAssigneeId(Long assigneeId) {
+        this.assigneeId = assigneeId;
+        this.assigneeIdPresent = true;
+    }
+
+    public void setDueDate(LocalDate dueDate) {
+        this.dueDate = dueDate;
+        this.dueDatePresent = true;
+    }
 }

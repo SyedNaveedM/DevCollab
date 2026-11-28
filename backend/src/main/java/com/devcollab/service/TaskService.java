@@ -5,6 +5,7 @@ import com.devcollab.dto.response.TaskResponse;
 import com.devcollab.entity.Project;
 import com.devcollab.entity.Task;
 import com.devcollab.entity.User;
+import com.devcollab.exception.BadRequestException;
 import com.devcollab.exception.ForbiddenException;
 import com.devcollab.exception.ResourceNotFoundException;
 import com.devcollab.repository.CommentRepository;
@@ -83,7 +84,7 @@ public class TaskService {
                 .build();
 
         if (request.getAssigneeId() != null) {
-            task.setAssignee(findUser(request.getAssigneeId()));
+            task.setAssignee(findAssignee(projectId, request.getAssigneeId()));
         }
 
         taskRepository.save(task);
@@ -107,10 +108,11 @@ public class TaskService {
             task.setStatus(Task.TaskStatus.valueOf(request.getStatus().toUpperCase()));
         if (request.getPriority() != null)
             task.setPriority(Task.TaskPriority.valueOf(request.getPriority().toUpperCase()));
-        if (request.getDueDate() != null) task.setDueDate(request.getDueDate());
+        if (request.isDueDatePresent()) task.setDueDate(request.getDueDate());
         if (request.getPosition() != null) task.setPosition(request.getPosition());
-        if (request.getAssigneeId() != null) {
-            task.setAssignee(findUser(request.getAssigneeId()));
+        if (request.isAssigneeIdPresent()) {
+            task.setAssignee(request.getAssigneeId() == null ? null
+                    : findAssignee(task.getProject().getId(), request.getAssigneeId()));
         }
 
         taskRepository.save(task);
@@ -141,6 +143,14 @@ public class TaskService {
                 throw new ForbiddenException("You are not a member of this project");
             }
         }
+    }
+
+    private User findAssignee(Long projectId, Long assigneeId) {
+        User assignee = findUser(assigneeId);
+        if (!projectRepository.isMember(projectId, assigneeId)) {
+            throw new BadRequestException("Assignee must be a member of this project");
+        }
+        return assignee;
     }
 
     private Task findTask(Long id) {
