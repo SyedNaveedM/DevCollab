@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, FolderKanban, CheckCircle2, Clock, Users, TrendingUp } from 'lucide-react'
+import { Plus, FolderKanban, CheckCircle2, Clock, Users, TrendingUp, AlertTriangle } from 'lucide-react'
 import { useProjects, useCreateProject } from '../hooks/useApi'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useQueryClient } from '@tanstack/react-query'
@@ -90,7 +90,7 @@ function ProjectCard({ project }: { project: Project }) {
 
 export default function DashboardPage() {
   const qc = useQueryClient()
-  const { data: projects, isLoading } = useProjects()
+  const { data: projects, isLoading, isError, refetch } = useProjects()
   const createProject = useCreateProject()
   const user = useAppSelector((s) => s.auth.user)
   const [showNewProject, setShowNewProject] = useState(false)
@@ -186,6 +186,15 @@ export default function DashboardPage() {
               <div className="h-3 bg-surface-800 rounded w-2/3" />
             </div>
           ))}
+        </div>
+      ) : isError ? (
+        <div className="card p-12 text-center">
+          <AlertTriangle size={48} className="text-red-400 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-white mb-2">Couldn't load your projects</h3>
+          <p className="text-gray-500 mb-6">Check your connection and try again.</p>
+          <button onClick={() => refetch()} className="btn-primary inline-flex items-center gap-2">
+            Retry
+          </button>
         </div>
       ) : projects && projects.length > 0 ? (
         <div>
