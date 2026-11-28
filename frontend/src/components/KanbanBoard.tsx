@@ -133,7 +133,11 @@ export default function KanbanBoard({ tasks, projectId, onTaskClick }: KanbanBoa
     const newStatus = (overTask?.status || columnStatus) as TaskStatus
 
     if (task.status !== newStatus) {
-      updateTask.mutate({ taskId: task.id, data: { ...task, status: newStatus } })
+      // The card already moved on screen; if the server refuses the move, put it back.
+      updateTask.mutate(
+        { taskId: task.id, data: { ...task, status: newStatus } },
+        { onError: () => setLocalTasks(tasks) },
+      )
     } else {
       setLocalTasks(tasks)
     }
