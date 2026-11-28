@@ -54,6 +54,22 @@ public class Db implements AutoCloseable {
         return ((Number) one(sql, params).orElseThrow().values().iterator().next()).longValue();
     }
 
+    // Some rows (activity logs) are written asynchronously, so poll for up to 10 seconds and return the last count.
+    public long awaitCount(long expected, String sql, Object... params) {
+        long deadline = System.currentTimeMillis() + 10_000;
+        long actual = count(sql, params);
+        while (actual < expected && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(200);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            actual = count(sql, params);
+        }
+        return actual;
+    }
+
     public Optional<Map<String, Object>> userByEmail(String email) {
         return one("SELECT * FROM users WHERE email = ?", email);
     }
