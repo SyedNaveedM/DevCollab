@@ -6,7 +6,6 @@ import com.devcollab.entity.Project;
 import com.devcollab.entity.Task;
 import com.devcollab.entity.User;
 import com.devcollab.exception.BadRequestException;
-import com.devcollab.exception.ForbiddenException;
 import com.devcollab.exception.ResourceNotFoundException;
 import com.devcollab.repository.CommentRepository;
 import com.devcollab.repository.ProjectRepository;
@@ -33,10 +32,12 @@ public class TaskService {
     private final UserRepository userRepository;
     private final CommentRepository commentRepository;
     private final ActivityService activityService;
+    private final ProjectAccessService projectAccess;
     private final SimpMessagingTemplate messagingTemplate;
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> getProjectTasks(Long projectId) {
+    public List<TaskResponse> getProjectTasks(Long projectId, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
         return taskRepository.findByProjectIdOrderByPositionAsc(projectId)
                 .stream()
                 .map(this::mapToResponse)
@@ -45,23 +46,23 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public Page<TaskResponse> getProjectTasksPaged(Long projectId, Task.TaskStatus status, Task.TaskPriority priority,
-                                                    Long assigneeId, int page, int size) {
+                                                    Long assigneeId, int page, int size, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
         Pageable pageable = PageRequest.of(page, size, Sort.by("position").ascending());
         return taskRepository.findByProjectIdWithFilters(projectId, status, priority, assigneeId, pageable)
                 .map(this::mapToResponse);
     }
 
     @Transactional(readOnly = true)
-    public TaskResponse getTask(Long taskId, Long userId) {
-        Task task = findTask(taskId);
-        ensureProjectMember(task.getProject().getId(), userId);
-        return mapToResponse(task);
+    public TaskResponse getTask(Long projectId, Long taskId, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
+        return mapToResponse(findTaskInProject(projectId, taskId));
     }
 
     @Transactional
     public TaskResponse createTask(Long projectId, TaskRequest request, Long userId) {
         Project project = findProject(projectId);
-        ensureProjectMember(projectId, userId);
+        projectAccess.ensureMember(projectId, userId);
         User reporter = findUser(userId);
 
         Task task = Task.builder()
@@ -90,9 +91,9 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse updateTask(Long taskId, TaskRequest request, Long userId) {
-        Task task = findTask(taskId);
-        ensureProjectMember(task.getProject().getId(), userId);
+    public TaskResponse updateTask(Long projectId, Long taskId, TaskRequest request, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
+        Task task = findTaskInProject(projectId, taskId);
 
         task.setTitle(request.getTitle());
         if (request.getDescription() != null) task.setDescription(request.getDescription());
@@ -117,22 +118,13 @@ public class TaskService {
 
     @Transactional
     public void deleteTask(Long projectId, Long taskId, Long userId) {
-        Task task = findTask(taskId);
-        ensureProjectMember(projectId, userId);
+        projectAccess.ensureMember(projectId, userId);
+        Task task = findTaskInProject(projectId, taskId);
         taskRepository.delete(task);
         messagingTemplate.convertAndSend("/topic/projects/" + projectId,
                 new WebSocketEvent("TASK_DELETED", taskId));
 
         activityService.log("DELETED", "TASK", task.getId(), task.getTitle(), findUser(userId), task.getProject());
-    }
-
-    private void ensureProjectMember(Long projectId, Long userId) {
-        if (!projectRepository.isMember(projectId, userId)) {
-            User user = findUser(userId);
-            if (!user.getRole().equals(User.UserRole.ADMIN)) {
-                throw new ForbiddenException("You are not a member of this project");
-            }
-        }
     }
 
     private User findAssignee(Long projectId, Long assigneeId) {
@@ -143,9 +135,10 @@ public class TaskService {
         return assignee;
     }
 
-    private Task findTask(Long id) {
-        return taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+    // A task is only reachable through the project it belongs to, so a task from another project is "not found".
+    private Task findTaskInProject(Long projectId, Long taskId) {
+        return taskRepository.findByIdAndProjectId(taskId, projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
     }
 
     private Project findProject(Long id) {

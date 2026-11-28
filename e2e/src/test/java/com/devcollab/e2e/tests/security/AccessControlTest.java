@@ -99,10 +99,14 @@ class AccessControlTest extends BaseTest {
     void outsiderCannotWriteTasks() {
         long outsiderProjectId = api.as(outsider).createProject(TestData.newProjectName(), null).get("id").asLong();
 
-        APIResponse edit = api.as(outsider).put("/projects/" + outsiderProjectId + "/tasks/" + taskId, Map.of("title", "Hijacked"));
+        APIResponse edit = api.as(outsider).put("/projects/" + projectId + "/tasks/" + taskId, Map.of("title", "Hijacked"));
+        APIResponse editThroughOwnProject = api.as(outsider).put(
+                "/projects/" + outsiderProjectId + "/tasks/" + taskId, Map.of("title", "Hijacked"));
         APIResponse create = api.as(outsider).post("/projects/" + projectId + "/tasks", Map.of("title", "Planted task"));
 
         assertEquals(403, edit.status());
+        assertTrue(editThroughOwnProject.status() == 403 || editThroughOwnProject.status() == 404,
+                "expected 403 or 404 but got " + editThroughOwnProject.status());
         assertEquals(403, create.status());
         assertEquals(taskTitle, db.taskById(taskId).orElseThrow().get("title"));
         assertEquals(1, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));

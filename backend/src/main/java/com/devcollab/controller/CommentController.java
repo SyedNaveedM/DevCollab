@@ -24,8 +24,10 @@ public class CommentController {
     private final UserService userService;
 
     @GetMapping
-    public ResponseEntity<List<CommentResponse>> getComments(@PathVariable Long taskId) {
-        return ResponseEntity.ok(commentService.getTaskComments(taskId));
+    public ResponseEntity<List<CommentResponse>> getComments(@PathVariable Long taskId,
+                                                             @AuthenticationPrincipal UserDetails userDetails) {
+        User user = userService.getUserEntityByEmail(userDetails.getUsername());
+        return ResponseEntity.ok(commentService.getTaskComments(taskId, user.getId()));
     }
 
     @PostMapping

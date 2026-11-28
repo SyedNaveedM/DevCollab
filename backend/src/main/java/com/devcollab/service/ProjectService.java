@@ -27,6 +27,7 @@ public class ProjectService {
     private final UserRepository userRepository;
     private final TaskRepository taskRepository;
     private final ActivityService activityService;
+    private final ProjectAccessService projectAccess;
 
     @Transactional(readOnly = true)
     public List<ProjectResponse> getUserProjects(Long userId) {
@@ -39,7 +40,7 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public ProjectResponse getProject(Long projectId, Long userId) {
         Project project = findProject(projectId);
-        ensureMember(projectId, userId);
+        projectAccess.ensureMember(projectId, userId);
         return mapToResponse(project, userId);
     }
 
@@ -91,7 +92,7 @@ public class ProjectService {
 
     @Transactional(readOnly = true)
     public List<ProjectResponse.ProjectMemberResponse> getMembers(Long projectId, Long userId) {
-        ensureMember(projectId, userId);
+        projectAccess.ensureMember(projectId, userId);
         return projectMemberRepository.findByProjectId(projectId).stream()
                 .map(m -> ProjectResponse.ProjectMemberResponse.builder()
                         .id(m.getId())
@@ -136,15 +137,6 @@ public class ProjectService {
             throw new com.devcollab.exception.BadRequestException("Cannot remove the project owner");
         }
         projectMemberRepository.deleteByUserIdAndProjectId(targetUserId, projectId);
-    }
-
-    private void ensureMember(Long projectId, Long userId) {
-        if (!projectRepository.isMember(projectId, userId)) {
-            User user = findUser(userId);
-            if (!user.getRole().equals(User.UserRole.ADMIN)) {
-                throw new ForbiddenException("You are not a member of this project");
-            }
-        }
     }
 
     private void ensureOwnerOrAdmin(Project project, Long userId) {

@@ -24,9 +24,11 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final ProjectAccessService projectAccess;
 
     @Transactional(readOnly = true)
-    public List<CommentResponse> getTaskComments(Long taskId) {
+    public List<CommentResponse> getTaskComments(Long taskId, Long userId) {
+        projectAccess.ensureMember(findTask(taskId).getProject().getId(), userId);
         return commentRepository.findByTaskIdOrderByCreatedAtAsc(taskId)
                 .stream()
                 .map(this::mapToResponse)
@@ -35,8 +37,8 @@ public class CommentService {
 
     @Transactional
     public CommentResponse addComment(Long taskId, CommentRequest request, Long userId) {
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+        Task task = findTask(taskId);
+        projectAccess.ensureMember(task.getProject().getId(), userId);
         User author = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
@@ -74,6 +76,11 @@ public class CommentService {
         }
 
         commentRepository.delete(comment);
+    }
+
+    private Task findTask(Long taskId) {
+        return taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
     }
 
     private CommentResponse mapToResponse(Comment comment) {
