@@ -24,6 +24,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -319,6 +320,92 @@ class ValidationTest extends BaseTest {
 
         assertThat(members.peopleCount).hasText("2 people in this project");
         assertEquals(2, db.membersOf(projectId).size());
+    }
+
+    @Test
+    @DisplayName("VAL-12: Script-like text in every text field is stored as typed, shown as plain text and never runs")
+    void scriptTextIsShownAsText() {
+        String payload = "<img src=x onerror=alert(1)>";
+        List<String> dialogs = new CopyOnWriteArrayList<>();
+        page.onDialog(dialog -> {
+            dialogs.add(dialog.message());
+            dialog.dismiss();
+        });
+        NewUser user = TestData.newUser().withName(payload);
+
+        new RegisterPage(page).open().register(user);
+        DashboardPage dashboard = new DashboardPage(page);
+        dashboard.createProject(payload, payload);
+        assertThat(dashboard.projectCards.first()).containsText(payload);
+        dashboard.projectCards.first().click();
+
+        ProjectPage project = new ProjectPage(page);
+        assertThat(project.title).hasText(payload);
+        KanbanBoard board = new KanbanBoard(page);
+        board.addTask("TODO", payload);
+        board.card(payload).click();
+        TaskModal modal = new TaskModal(page);
+        modal.editButton.click();
+        modal.descriptionInput.fill(payload);
+        modal.save();
+        assertThat(modal.description).hasText(payload);
+        modal.postComment(payload);
+        assertThat(modal.comments.first()).containsText(payload);
+        page.keyboard().press("Escape");
+        project.openTab("Members");
+        assertThat(new MembersPanel(page).row(user.email())).containsText(payload);
+
+        assertEquals(List.of(), dialogs);
+        assertThat(page.locator("img[src='x']")).hasCount(0);
+        long userId = (Long) db.userByEmail(user.email()).orElseThrow().get("id");
+        assertEquals(payload, db.userByEmail(user.email()).orElseThrow().get("name"));
+        Map<String, Object> projectRow = db.one("SELECT * FROM projects WHERE owner_id = ?", userId).orElseThrow();
+        assertEquals(payload, projectRow.get("name"));
+        Map<String, Object> taskRow = db.one("SELECT * FROM tasks WHERE project_id = ?", projectRow.get("id")).orElseThrow();
+        assertEquals(payload, taskRow.get("title"));
+        assertEquals(payload, taskRow.get("description"));
+        assertEquals(payload, db.commentsOf((Long) taskRow.get("id")).get(0).get("content"));
+    }
+
+    @Test
+    @DisplayName("VAL-13: Unicode and emoji survive the round trip through the UI, API and database")
+    void unicodeRoundTrip() {
+        String userName = "Zoë Ñandú 李雷";
+        String projectName = "Проект 日本語 🚀";
+        String projectDescription = "Ünïcödé — ✓ مرحبا";
+        String taskTitle = "Tâche ✓ 任务 🎯";
+        String comment = "Emoji 😀👍🏽 and RTL שלום";
+        NewUser user = TestData.newUser().withName(userName);
+
+        new RegisterPage(page).open().register(user);
+        DashboardPage dashboard = new DashboardPage(page);
+        dashboard.createProject(projectName, projectDescription);
+        assertThat(toast("Project created!")).isVisible();
+        dashboard.projectCards.first().click();
+        KanbanBoard board = new KanbanBoard(page);
+        board.addTask("TODO", taskTitle);
+        board.card(taskTitle).click();
+        new TaskModal(page).postComment(comment);
+        assertThat(new TaskModal(page).comments.first()).containsText(comment);
+
+        page.reload();
+        ProjectPage project = new ProjectPage(page);
+        assertThat(project.title).hasText(projectName);
+        assertThat(page.getByText(projectDescription)).isVisible();
+        board.card(taskTitle).click();
+        TaskModal modal = new TaskModal(page);
+        assertThat(modal.title).hasText(taskTitle);
+        assertThat(modal.comments.first()).containsText(userName);
+        assertThat(modal.comments.first()).containsText(comment);
+
+        Map<String, Object> userRow = db.userByEmail(user.email()).orElseThrow();
+        assertEquals(userName, userRow.get("name"));
+        Map<String, Object> projectRow = db.one("SELECT * FROM projects WHERE owner_id = ?", userRow.get("id")).orElseThrow();
+        assertEquals(projectName, projectRow.get("name"));
+        assertEquals(projectDescription, projectRow.get("description"));
+        Map<String, Object> taskRow = db.one("SELECT * FROM tasks WHERE project_id = ?", projectRow.get("id")).orElseThrow();
+        assertEquals(taskTitle, taskRow.get("title"));
+        assertEquals(comment, db.commentsOf((Long) taskRow.get("id")).get(0).get("content"));
     }
 
     private MembersPanel openMembers(TestUser user, long projectId) {
