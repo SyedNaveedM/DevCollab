@@ -26,6 +26,8 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+    mapper:
+      accept-case-insensitive-enums: true
     time-zone: UTC
 
 server:

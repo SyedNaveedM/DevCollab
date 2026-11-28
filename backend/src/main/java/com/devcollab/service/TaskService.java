@@ -20,7 +20,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -45,15 +44,10 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TaskResponse> getProjectTasksPaged(Long projectId, String status, String priority,
+    public Page<TaskResponse> getProjectTasksPaged(Long projectId, Task.TaskStatus status, Task.TaskPriority priority,
                                                     Long assigneeId, int page, int size) {
-        Task.TaskStatus taskStatus = StringUtils.hasText(status) ?
-                Task.TaskStatus.valueOf(status.toUpperCase()) : null;
-        Task.TaskPriority taskPriority = StringUtils.hasText(priority) ?
-                Task.TaskPriority.valueOf(priority.toUpperCase()) : null;
-
         Pageable pageable = PageRequest.of(page, size, Sort.by("position").ascending());
-        return taskRepository.findByProjectIdWithFilters(projectId, taskStatus, taskPriority, assigneeId, pageable)
+        return taskRepository.findByProjectIdWithFilters(projectId, status, priority, assigneeId, pageable)
                 .map(this::mapToResponse);
     }
 
@@ -73,10 +67,8 @@ public class TaskService {
         Task task = Task.builder()
                 .title(request.getTitle())
                 .description(request.getDescription())
-                .status(request.getStatus() != null ?
-                        Task.TaskStatus.valueOf(request.getStatus().toUpperCase()) : Task.TaskStatus.TODO)
-                .priority(request.getPriority() != null ?
-                        Task.TaskPriority.valueOf(request.getPriority().toUpperCase()) : Task.TaskPriority.MEDIUM)
+                .status(request.getStatus() != null ? request.getStatus() : Task.TaskStatus.TODO)
+                .priority(request.getPriority() != null ? request.getPriority() : Task.TaskPriority.MEDIUM)
                 .project(project)
                 .reporter(reporter)
                 .dueDate(request.getDueDate())
@@ -104,10 +96,8 @@ public class TaskService {
 
         task.setTitle(request.getTitle());
         if (request.getDescription() != null) task.setDescription(request.getDescription());
-        if (request.getStatus() != null)
-            task.setStatus(Task.TaskStatus.valueOf(request.getStatus().toUpperCase()));
-        if (request.getPriority() != null)
-            task.setPriority(Task.TaskPriority.valueOf(request.getPriority().toUpperCase()));
+        if (request.getStatus() != null) task.setStatus(request.getStatus());
+        if (request.getPriority() != null) task.setPriority(request.getPriority());
         if (request.isDueDatePresent()) task.setDueDate(request.getDueDate());
         if (request.getPosition() != null) task.setPosition(request.getPosition());
         if (request.isAssigneeIdPresent()) {

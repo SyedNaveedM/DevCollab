@@ -1,5 +1,6 @@
 package com.devcollab.dto.request;
 
+import com.devcollab.entity.Project;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -13,5 +14,5 @@ public class ProjectRequest {
     @Size(max = 2000, message = "Project description must be at most 2000 characters")
     private String description;
 
-    private String status;
+    private Project.ProjectStatus status;
 }
