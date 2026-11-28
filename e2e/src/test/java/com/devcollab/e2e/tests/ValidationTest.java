@@ -2,6 +2,7 @@ package com.devcollab.e2e.tests;
 
 import com.devcollab.e2e.pages.DashboardPage;
 import com.devcollab.e2e.pages.KanbanBoard;
+import com.devcollab.e2e.pages.MembersPanel;
 import com.devcollab.e2e.pages.ProjectPage;
 import com.devcollab.e2e.pages.RegisterPage;
 import com.devcollab.e2e.pages.TaskModal;
@@ -254,6 +255,76 @@ class ValidationTest extends BaseTest {
         assertThat(toast("Failed to update task")).isVisible();
         assertThat(modal.saveButton).isVisible();
         assertEquals(original, db.taskById(taskId).orElseThrow().get("title"));
+    }
+
+    @Test
+    @DisplayName("VAL-10: The Post button stays disabled for an empty or whitespace-only comment")
+    void blankCommentCannotBePosted() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String title = TestData.newTaskTitle();
+        long taskId = api.as(user).createTask(projectId, Map.of("title", title)).get("id").asLong();
+        KanbanBoard board = openBoard(user, projectId);
+        board.card(title).click();
+        TaskModal modal = new TaskModal(page);
+        List<String> requests = watchApi("POST", "/tasks/" + taskId + "/comments");
+
+        assertThat(modal.postButton).isDisabled();
+        modal.commentInput.fill("   ");
+        assertThat(modal.postButton).isDisabled();
+        modal.commentInput.press("Enter");
+
+        assertNoRequestSent(requests);
+        assertEquals(0, db.commentsOf(taskId).size());
+        modal.commentInput.fill("Now there is text");
+        assertThat(modal.postButton).isEnabled();
+    }
+
+    @Test
+    @DisplayName("VAL-11: Inviting a malformed email is blocked by the browser and sends no request")
+    void inviteMalformedEmail() {
+        TestUser owner = registerUser();
+        long projectId = createProject(owner);
+        MembersPanel members = openMembers(owner, projectId);
+        List<String> requests = watchApi("POST", "/projects/" + projectId + "/invite");
+
+        members.invite("not-an-email");
+
+        assertInvalid(members.emailInput);
+        assertNoRequestSent(requests);
+        assertEquals(1, db.membersOf(projectId).size());
+    }
+
+    @Test
+    @DisplayName("VAL-11: Inviting an unknown user, an existing member or yourself shows the server's reason")
+    void inviteRejectedByServer() {
+        TestUser owner = registerUser();
+        TestUser member = registerUser();
+        long projectId = createProject(owner);
+        api.as(owner).invite(projectId, member.email());
+        MembersPanel members = openMembers(owner, projectId);
+        String unknown = TestData.newUser().email();
+
+        members.invite(unknown);
+        assertThat(toast("No user found with email: " + unknown)).isVisible();
+
+        members.emailInput.fill(member.email());
+        members.inviteButton.click();
+        assertThat(toast("User is already a member of this project")).isVisible();
+
+        members.emailInput.fill(owner.email());
+        Response self = waitForApi("POST", "/projects/" + projectId + "/invite", () -> members.inviteButton.click());
+        assertEquals(400, self.status());
+        assertEquals("User is already a member of this project", Api.body(self.text()).get("message").asText());
+
+        assertThat(members.peopleCount).hasText("2 people in this project");
+        assertEquals(2, db.membersOf(projectId).size());
+    }
+
+    private MembersPanel openMembers(TestUser user, long projectId) {
+        openLoggedInAs(user);
+        new ProjectPage(page).open(projectId).openTab("Members");
+        return new MembersPanel(page);
     }
 
     private DashboardPage openDashboard(TestUser user) {
