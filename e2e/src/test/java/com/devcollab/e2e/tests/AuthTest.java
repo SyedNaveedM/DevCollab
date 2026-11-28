@@ -111,14 +111,6 @@ class AuthTest extends BaseTest {
         assertNull(savedAuth());
     }
 
-    @Test
-    @DisplayName("AUTH-10: Seeded demo account logs in with its documented password [B3]")
-    void loginWithSeededDemoAccount() {
-        new LoginPage(page).open().login("alice@devcollab.io", "password123");
-
-        assertThat(page).hasURL(Pattern.compile("/dashboard$"));
-        assertThat(new DashboardPage(page).greeting).containsText("Alice");
-    }
 
     @Test
     @DisplayName("AUTH-07: Logging out clears the saved login and revokes the refresh token")

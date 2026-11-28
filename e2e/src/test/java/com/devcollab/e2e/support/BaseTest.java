@@ -66,8 +66,16 @@ public abstract class BaseTest {
 
     // Starts a fresh browser context that is already signed in as the user, the same way the app stores a login.
     protected void openLoggedInAs(TestUser user) {
+        openLoggedInAs(user, contextOptions());
+    }
+
+    protected void openLoggedInAs(TestUser user, String timezoneId) {
+        openLoggedInAs(user, contextOptions().setTimezoneId(timezoneId).setLocale("en-US"));
+    }
+
+    private void openLoggedInAs(TestUser user, Browser.NewContextOptions options) {
         context.close();
-        context = browser.newContext(contextOptions().setStorageState(storageStateFor(user)));
+        context = browser.newContext(options.setStorageState(storageStateFor(user)));
         page = context.newPage();
     }
 

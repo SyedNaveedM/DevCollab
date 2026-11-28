@@ -6,7 +6,10 @@ services:
       - "55432:5432"
 
   backend:
+    # Tests reach the backend through nginx on :3000, so 8080 is left free for other local services.
+    ports: !reset []
     # Match the compose database even if application.yml was edited for a local setup.
+    # Uses the same variables as the tests, so a locally changed database login works for both.
     environment:
-      SPRING_DATASOURCE_USERNAME: devcollab
-      SPRING_DATASOURCE_PASSWORD: devcollab123
+      SPRING_DATASOURCE_USERNAME: "${E2E_DB_USER:-devcollab}"
+      SPRING_DATASOURCE_PASSWORD: "${E2E_DB_PASSWORD:-devcollab123}"
