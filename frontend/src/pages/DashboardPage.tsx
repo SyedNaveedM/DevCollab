@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, FolderKanban, CheckCircle2, Clock, Users, TrendingUp, AlertTriangle } from 'lucide-react'
 import { useProjects, useCreateProject } from '../hooks/useApi'
@@ -95,6 +95,7 @@ export default function DashboardPage() {
   const user = useAppSelector((s) => s.auth.user)
   const [showNewProject, setShowNewProject] = useState(false)
   const [newProject, setNewProject] = useState({ name: '', description: '' })
+  const creating = useRef(false)
 
   // ─── Real-time Synchronization ─────────────────────────────────────
   const projectIds = useMemo(() => projects?.map((p) => p.id) || [], [projects])
@@ -119,9 +120,16 @@ export default function DashboardPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    await createProject.mutateAsync(newProject)
-    setNewProject({ name: '', description: '' })
-    setShowNewProject(false)
+    // isPending only disables the button after the next render, so a quick second click would submit again.
+    if (creating.current) return
+    creating.current = true
+    try {
+      await createProject.mutateAsync(newProject)
+      setNewProject({ name: '', description: '' })
+      setShowNewProject(false)
+    } finally {
+      creating.current = false
+    }
   }
 
   return (
