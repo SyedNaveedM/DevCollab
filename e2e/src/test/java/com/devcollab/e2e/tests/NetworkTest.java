@@ -1,9 +1,11 @@
 package com.devcollab.e2e.tests;
 
 import com.devcollab.e2e.pages.DashboardPage;
+import com.devcollab.e2e.pages.KanbanBoard;
 import com.devcollab.e2e.pages.LoginPage;
 import com.devcollab.e2e.pages.ProjectPage;
 import com.devcollab.e2e.pages.Sidebar;
+import com.devcollab.e2e.pages.TaskModal;
 import com.devcollab.e2e.support.BaseTest;
 import com.devcollab.e2e.support.TestData;
 import com.devcollab.e2e.support.TestUser;
@@ -17,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -26,6 +29,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Makes requests fail, hang or come back as server errors, and checks the UI copes and keeps the user's input.
 @Tag("network")
@@ -134,6 +138,96 @@ class NetworkTest extends BaseTest {
 
         assertThat(project.notFound).isVisible();
         assertThat(new Sidebar(page).signOutButton).isVisible();
+    }
+
+    @Test
+    @DisplayName("NET-06: When saving a drag-and-drop move fails, the card goes back to its original column [B13]")
+    void dragWhenSaveFails() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String title = TestData.newTaskTitle();
+        long taskId = createTask(user, projectId, title);
+        KanbanBoard board = openBoard(user, projectId);
+        onApi("PUT", "/projects/" + projectId + "/tasks/" + taskId, route -> fulfillError(route, 500));
+
+        board.dragCard(title, board.column("IN_PROGRESS"));
+
+        assertThat(toast("Failed to update task")).isVisible();
+        assertEquals("TODO", db.taskById(taskId).orElseThrow().get("status"));
+        assertThat(board.cardIn("TODO", title)).isVisible();
+    }
+
+    @Test
+    @DisplayName("NET-07: When posting a comment fails, an error is shown and the comment text is kept")
+    void commentWhenRequestFails() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String title = TestData.newTaskTitle();
+        long taskId = createTask(user, projectId, title);
+        TaskModal modal = openTask(user, projectId, title);
+        onApi("POST", "/tasks/" + taskId + "/comments", Route::abort);
+
+        modal.postComment("Not lost");
+
+        assertThat(toast("Failed to add comment")).isVisible();
+        assertThat(modal.commentInput).hasValue("Not lost");
+        assertTrue(db.commentsOf(taskId).isEmpty());
+    }
+
+    @Test
+    @DisplayName("NET-07: When saving task edits fails, an error is shown and the modal stays in edit mode with the edits")
+    void saveTaskWhenRequestFails() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String title = TestData.newTaskTitle();
+        long taskId = createTask(user, projectId, title);
+        TaskModal modal = openTask(user, projectId, title);
+        onApi("PUT", "/projects/" + projectId + "/tasks/" + taskId, route -> fulfillError(route, 500));
+
+        modal.editButton.click();
+        modal.titleInput.fill("Edited title");
+        modal.save();
+
+        assertThat(toast("Failed to update task")).isVisible();
+        assertThat(modal.saveButton).isVisible();
+        assertThat(modal.titleInput).hasValue("Edited title");
+        assertEquals(title, db.taskById(taskId).orElseThrow().get("title"));
+    }
+
+    @Test
+    @DisplayName("NET-07: When deleting a task fails, an error is shown and the task stays")
+    void deleteTaskWhenRequestFails() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String title = TestData.newTaskTitle();
+        long taskId = createTask(user, projectId, title);
+        TaskModal modal = openTask(user, projectId, title);
+        onApi("DELETE", "/projects/" + projectId + "/tasks/" + taskId, route -> fulfillError(route, 500));
+
+        modal.deleteAndConfirm();
+
+        assertThat(toast("Failed to delete task")).isVisible();
+        assertThat(modal.root).isVisible();
+        assertTrue(db.taskById(taskId).isPresent());
+    }
+
+    private long createTask(TestUser user, long projectId, String title) {
+        return api.as(user).createTask(projectId, Map.of("title", title)).get("id").asLong();
+    }
+
+    private KanbanBoard openBoard(TestUser user, long projectId) {
+        openLoggedInAs(user);
+        new ProjectPage(page).open(projectId);
+        KanbanBoard board = new KanbanBoard(page);
+        assertThat(board.column("TODO")).isVisible();
+        return board;
+    }
+
+    private TaskModal openTask(TestUser user, long projectId, String title) {
+        openBoard(user, projectId).card(title).click();
+        TaskModal modal = new TaskModal(page);
+        assertThat(modal.root).isVisible();
+        return modal;
     }
 
     private long createProject(TestUser user) {
