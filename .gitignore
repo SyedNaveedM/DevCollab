@@ -1,7 +1,44 @@
-node_modules
-dist
-build
-.env
+# Build output (Maven, Vite)
+target/
+build/
+dist/
+out/
+*.class
+*.jar
+*.war
 
-e2e/commands.md
-.idea
+# Dependencies
+node_modules/
+
+# IDE and editor files
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.project
+.classpath
+.settings/
+.factorypath
+*.swp
+*~
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+
+# Logs and OS files
+*.log
+logs/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Personal notes
+commands.md

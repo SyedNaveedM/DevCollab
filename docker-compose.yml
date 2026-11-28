@@ -4,8 +4,8 @@ services:
     container_name: devcollab-postgres
     environment:
       POSTGRES_DB: devcollab
-      POSTGRES_USER: devcollab
-      POSTGRES_PASSWORD: devcollab123
+      POSTGRES_USER: Postgres
+      POSTGRES_PASSWORD: Postgres@009
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
