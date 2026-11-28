@@ -10,6 +10,7 @@ import type { Task, TaskStatus } from '../types'
 import { useUpdateTask, useCreateTask } from '../hooks/useApi'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { parseISO } from 'date-fns'
 
 const COLUMNS: { id: TaskStatus; label: string; color: string; icon: React.ElementType }[] = [
   { id: 'TODO', label: 'To Do', color: 'border-gray-600', icon: Clock },
@@ -50,7 +51,7 @@ function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
         <div className="flex items-center gap-2">
           {task.dueDate && (
             <span className="flex items-center gap-1 text-xs text-gray-500">
-              <Calendar size={10} /> {new Date(task.dueDate).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
+              <Calendar size={10} /> {parseISO(task.dueDate).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
             </span>
           )}
           {task.assignee ? (

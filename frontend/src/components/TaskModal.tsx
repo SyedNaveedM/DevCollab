@@ -3,7 +3,7 @@ import { X, MessageSquare, Calendar, User, Flag, Trash2, Edit3, Check, Loader2 }
 import type { Task, Project } from '../types'
 import { useComments, useAddComment, useUpdateTask, useDeleteTask } from '../hooks/useApi'
 import { useAppSelector } from '../store'
-import { format } from 'date-fns'
+import { format, parseISO } from 'date-fns'
 
 const STATUS_OPTIONS = ['TODO', 'IN_PROGRESS', 'IN_REVIEW', 'DONE']
 const PRIORITY_OPTIONS = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
@@ -150,7 +150,7 @@ export default function TaskModal({ task, project, onClose }: TaskModalProps) {
                 <div className="flex items-center gap-2">
                   <Calendar size={14} className="text-gray-500" />
                   <span className="text-gray-400">Due:</span>
-                  <span className="text-white">{format(new Date(task.dueDate), 'MMM d, yyyy')}</span>
+                  <span className="text-white">{format(parseISO(task.dueDate), 'MMM d, yyyy')}</span>
                 </div>
               )}
               <div className="flex items-center gap-2">
