@@ -1,18 +1,19 @@
 # DevCollab E2E Tests
 
-End-to-end tests for DevCollab, written with [Playwright](https://playwright.dev). They drive the real app in a browser, call its REST API, and check the PostgreSQL database directly.
+End-to-end tests for DevCollab, written in Java with [Playwright for Java](https://playwright.dev/java/) and JUnit 5. They drive the real app in a browser, call its REST API, and check the PostgreSQL database directly.
 
 ## Requirements
 
+- Java 17+ and Maven
 - Docker with Compose v2.24 or newer
-- Node.js 20+
 
 ## Setup
 
+Download the dependencies and the Chromium browser:
+
 ```bash
 cd e2e
-npm install
-npx playwright install chromium
+mvn test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install chromium"
 ```
 
 ## Start the app
@@ -23,35 +24,40 @@ The tests run against the Docker stack. `docker-compose.e2e.yml` is layered on t
 - The backend is given the compose database credentials directly.
 
 ```bash
-npm run stack:up     # build and start on http://localhost:3000
-npm run stack:down   # stop and wipe the database
+# from the repository root
+docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml up --build -d   # start on http://localhost:3000
+docker compose -f docker-compose.yml -f e2e/docker-compose.e2e.yml down -v         # stop and wipe the database
 ```
 
 ## Run the tests
 
 ```bash
-npm test                          # all tests
-npx playwright test tests/auth.spec.ts
-npx playwright test --grep @smoke
-npm run report                    # open the HTML report
+mvn test                                  # all tests
+mvn test -Dtest=AuthTest                  # one test class
+mvn test -Dtest='AuthTest#loginWithValidCredentials'
+mvn test -DE2E_HEADLESS=false             # watch the browser
 ```
 
-Results are also written to `test-results/results.json` and `test-results/junit.xml`.
+Results are written to `target/surefire-reports/`. Failing tests save a full-page screenshot to `target/screenshots/`.
 
 ## Configuration
+
+Set as `-D` options or environment variables.
 
 | Variable | Default |
 |---|---|
 | `E2E_BASE_URL` | `http://localhost:3000` |
+| `E2E_BROWSER` | `chromium` (also `firefox`, `webkit`) |
+| `E2E_HEADLESS` | `true` |
 | `E2E_DB_HOST` / `E2E_DB_PORT` | `localhost` / `55432` |
 | `E2E_DB_USER` / `E2E_DB_PASSWORD` / `E2E_DB_NAME` | `devcollab` / `devcollab123` / `devcollab` |
 
 ## Layout
 
 ```
-fixtures/   shared fixtures: api client, db helper, fresh user, logged-in page
-utils/      test data generators
-tests/      one spec file per testing type, or a folder when a type needs several files
+src/test/java/com/devcollab/e2e/
+  support/    BaseTest (browser, API and DB per test class), Api, Db, Config, TestData, TestUser
+  tests/      one test class per testing type, or a package when a type needs several classes
 ```
 
 Each test registers its own users through the API, so tests don't depend on seed data or on each other.
