@@ -1,3 +1,7 @@
+-- ddl-auto: update never widens existing columns, so existing databases are widened here to match the entities.
+ALTER TABLE tasks ALTER COLUMN title TYPE VARCHAR(500);
+ALTER TABLE activity_logs ALTER COLUMN entity_name TYPE TEXT;
+
 -- Seed data for DevCollab
 -- Passwords are BCrypt-encoded version of "password123"
 

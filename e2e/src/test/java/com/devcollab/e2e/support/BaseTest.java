@@ -10,12 +10,16 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Response;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @ExtendWith(ScreenshotOnFailure.class)
 public abstract class BaseTest {
@@ -85,6 +89,23 @@ public abstract class BaseTest {
 
     protected String savedAuth() {
         return (String) page.evaluate("() => localStorage.getItem('devcollab_auth')");
+    }
+
+    // Records every API request the current page sends with this method to a URL containing "/api" + path.
+    protected List<String> watchApi(String method, String path) {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        page.onRequest(request -> {
+            if (request.method().equals(method) && request.url().contains("/api" + path)) {
+                seen.add(request.url());
+            }
+        });
+        return seen;
+    }
+
+    protected Response waitForApi(String method, String path, Runnable action) {
+        return page.waitForResponse(
+                response -> response.request().method().equals(method) && response.url().contains("/api" + path),
+                action);
     }
 
     private static Browser.NewContextOptions contextOptions() {
