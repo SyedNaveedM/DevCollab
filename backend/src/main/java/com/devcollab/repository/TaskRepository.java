@@ -9,11 +9,14 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface TaskRepository extends JpaRepository<Task, Long> {
 
     List<Task> findByProjectIdOrderByPositionAsc(Long projectId);
+
+    Optional<Task> findByIdAndProjectId(Long id, Long projectId);
 
     Page<Task> findByProjectId(Long projectId, Pageable pageable);
 
