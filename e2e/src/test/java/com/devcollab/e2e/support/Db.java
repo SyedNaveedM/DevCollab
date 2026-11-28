@@ -46,6 +46,17 @@ public class Db implements AutoCloseable {
         }
     }
 
+    public int execute(String sql, Object... params) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                statement.setObject(i + 1, params[i]);
+            }
+            return statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Statement failed: " + sql, e);
+        }
+    }
+
     public Optional<Map<String, Object>> one(String sql, Object... params) {
         return query(sql, params).stream().findFirst();
     }
