@@ -3,10 +3,13 @@ package com.devcollab.e2e.tests;
 import com.devcollab.e2e.pages.DashboardPage;
 import com.devcollab.e2e.pages.LoginPage;
 import com.devcollab.e2e.pages.RegisterPage;
+import com.devcollab.e2e.pages.Sidebar;
+import com.devcollab.e2e.support.Api;
 import com.devcollab.e2e.support.BaseTest;
 import com.devcollab.e2e.support.TestData;
 import com.devcollab.e2e.support.TestData.NewUser;
 import com.devcollab.e2e.support.TestUser;
+import com.microsoft.playwright.APIResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -115,5 +118,63 @@ class AuthTest extends BaseTest {
 
         assertThat(page).hasURL(Pattern.compile("/dashboard$"));
         assertThat(new DashboardPage(page).greeting).containsText("Alice");
+    }
+
+    @Test
+    @DisplayName("AUTH-07: Logging out clears the saved login and revokes the refresh token")
+    void logout() {
+        TestUser user = registerUser();
+        new LoginPage(page).open().login(user.email(), user.password());
+        assertThat(page).hasURL(Pattern.compile("/dashboard$"));
+        String refreshToken = (String) page.evaluate(
+                "() => JSON.parse(localStorage.getItem('devcollab_auth')).refreshToken");
+
+        new Sidebar(page).signOut();
+
+        assertThat(page).hasURL(Pattern.compile("/login$"));
+        assertNull(savedAuth());
+        APIResponse refresh = api.post("/auth/refresh", Map.of("refreshToken", refreshToken));
+        assertEquals(400, refresh.status());
+        assertTrue(Api.body(refresh).get("message").asText().contains("revoked"));
+    }
+
+    @Test
+    @DisplayName("AUTH-08: Logged-in user opening the login or register page is sent to the dashboard")
+    void loggedInUserIsRedirectedFromAuthPages() {
+        openLoggedInAs(registerUser());
+
+        page.navigate("/login");
+        assertThat(page).hasURL(Pattern.compile("/dashboard$"));
+
+        page.navigate("/register");
+        assertThat(page).hasURL(Pattern.compile("/dashboard$"));
+    }
+
+    @Test
+    @DisplayName("AUTH-09: Unknown routes redirect to login when logged out and to the dashboard when logged in")
+    void unknownRouteRedirects() {
+        page.navigate("/no-such-page");
+        assertThat(page).hasURL(Pattern.compile("/login$"));
+
+        openLoggedInAs(registerUser());
+        page.navigate("/no-such-page");
+        assertThat(page).hasURL(Pattern.compile("/dashboard$"));
+    }
+
+    @Test
+    @DisplayName("AUTH-11: After logging out, the browser Back button does not show the dashboard")
+    void backButtonAfterLogout() {
+        TestUser user = registerUser();
+        DashboardPage dashboard = new DashboardPage(page);
+        new LoginPage(page).open().login(user.email(), user.password());
+        assertThat(dashboard.greeting).isVisible();
+
+        new Sidebar(page).signOut();
+        assertThat(page).hasURL(Pattern.compile("/login$"));
+
+        page.goBack();
+
+        assertThat(page).hasURL(Pattern.compile("/login$"));
+        assertThat(dashboard.greeting).isHidden();
     }
 }
