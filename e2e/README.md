@@ -21,7 +21,7 @@ mvn test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.
 The tests run against the Docker stack. `docker-compose.e2e.yml` is layered on top of the app's own `docker-compose.yml` without changing it:
 
 - PostgreSQL is published on **55432**, so it doesn't clash with a local PostgreSQL on 5432.
-- The backend is given the compose database credentials directly.
+- The backend is given the database credentials directly: `E2E_DB_USER` / `E2E_DB_PASSWORD` if set, otherwise the compose defaults. Set them in the shell before both `docker compose` and `mvn test` if your local `docker-compose.yml` uses a different login.
 
 ```bash
 # from the repository root
