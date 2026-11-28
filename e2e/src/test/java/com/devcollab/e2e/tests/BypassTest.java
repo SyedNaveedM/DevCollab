@@ -12,18 +12,24 @@ import com.devcollab.e2e.support.TestData.NewUser;
 import com.devcollab.e2e.support.TestUser;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Response;
 import com.microsoft.playwright.Route;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -115,8 +121,101 @@ class BypassTest extends BaseTest {
         assertTrue(db.commentsOf(taskId).isEmpty());
     }
 
+    static Stream<Arguments> invalidTaskFields() {
+        return Stream.of(
+                Arguments.of("status", "FOO"),
+                Arguments.of("priority", "X"));
+    }
+
+    @ParameterizedTest(name = "BYP-03: A task created with {0} \"{1}\" is rejected with 400 [B4]")
+    @MethodSource("invalidTaskFields")
+    void createTaskWithInvalidEnum(String field, String value) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        KanbanBoard board = openBoard(user, projectId);
+        rewriteJson("POST", "/projects/" + projectId + "/tasks", body -> body.put(field, value));
+
+        Response response = waitForApi("POST", "/projects/" + projectId + "/tasks",
+                () -> board.addTask("TODO", TestData.newTaskTitle()));
+
+        assertThat(toast("Failed to create task")).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+        assertEquals(400, response.status(), "an unknown " + field + " is a client error, not a server error");
+    }
+
+    @Test
+    @DisplayName("BYP-04: Updating a project to status \"BOGUS\" is rejected with 400 and changes nothing [B4]")
+    void updateProjectWithInvalidStatus() {
+        TestUser user = registerUser();
+        JsonNode project = api.as(user).createProject(TestData.newProjectName(), null);
+        long projectId = project.get("id").asLong();
+
+        APIResponse response = api.as(user).put("/projects/" + projectId,
+                Map.of("name", "Renamed " + TestData.uniqueId(), "status", "BOGUS"));
+
+        Map<String, Object> row = db.projectById(projectId).orElseThrow();
+        assertEquals(project.get("name").asText(), row.get("name"));
+        assertEquals("ACTIVE", row.get("status"));
+        assertEquals(400, response.status(), "an unknown status is a client error, not a server error");
+    }
+
+    @Test
+    @DisplayName("BYP-05: A malformed JSON body sent instead of the new project is rejected with 400 [B4]")
+    void createProjectWithMalformedJson() {
+        TestUser user = registerUser();
+        openLoggedInAs(user);
+        DashboardPage dashboard = new DashboardPage(page).open();
+        replaceBody("POST", "/projects", "{\"name\": \"Broken");
+
+        Response response = waitForApi("POST", "/projects",
+                () -> dashboard.createProject(TestData.newProjectName(), ""));
+
+        assertThat(toast("Failed to create project")).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM projects WHERE owner_id = ?", user.id()));
+        assertEquals(400, response.status(), "unreadable JSON is a client error, not a server error");
+    }
+
+    static Stream<String> invalidPagingQueries() {
+        return Stream.of("status=foo", "priority=bar", "page=-1", "size=0");
+    }
+
+    @ParameterizedTest(name = "BYP-06: Listing tasks with \"{0}\" is rejected with 400 [B4]")
+    @MethodSource("invalidPagingQueries")
+    void listTasksWithInvalidQuery(String query) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+
+        APIResponse response = api.as(user).get("/projects/" + projectId + "/tasks/paged?" + query);
+
+        assertEquals(400, response.status(), "a bad query parameter is a client error, not a server error");
+    }
+
+    @ParameterizedTest(name = "BYP-07: A task with due date \"{0}\" is rejected with 400 [B4]")
+    @ValueSource(strings = {"2026-13-45", "tomorrow"})
+    void createTaskWithInvalidDueDate(String dueDate) {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        KanbanBoard board = openBoard(user, projectId);
+        rewriteJson("POST", "/projects/" + projectId + "/tasks", body -> body.put("dueDate", dueDate));
+
+        Response response = waitForApi("POST", "/projects/" + projectId + "/tasks",
+                () -> board.addTask("TODO", TestData.newTaskTitle()));
+
+        assertThat(toast("Failed to create task")).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+        assertEquals(400, response.status(), "an impossible date is a client error, not a server error");
+    }
+
     private long createProject(TestUser user) {
         return api.as(user).createProject(TestData.newProjectName(), null).get("id").asLong();
+    }
+
+    private KanbanBoard openBoard(TestUser user, long projectId) {
+        openLoggedInAs(user);
+        new ProjectPage(page).open(projectId);
+        KanbanBoard board = new KanbanBoard(page);
+        assertThat(board.column("TODO")).isVisible();
+        return board;
     }
 
     private TaskModal openTask(TestUser user, long projectId, String taskTitle) {
@@ -143,6 +242,16 @@ class BypassTest extends BaseTest {
             route.resume(new Route.ResumeOptions().setPostData(body.toString()));
         });
         return sent;
+    }
+
+    private void replaceBody(String method, String path, String rawBody) {
+        page.route("**/api" + path, route -> {
+            if (route.request().method().equals(method)) {
+                route.resume(new Route.ResumeOptions().setPostData(rawBody));
+            } else {
+                route.resume();
+            }
+        });
     }
 
     // Removes the attributes the browser validates with, so the form submits whatever is typed.
