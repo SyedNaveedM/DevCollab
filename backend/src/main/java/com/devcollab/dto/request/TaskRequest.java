@@ -1,5 +1,6 @@
 package com.devcollab.dto.request;
 
+import com.devcollab.entity.Task;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,9 +17,9 @@ public class TaskRequest {
     @Size(max = 5000, message = "Task description must be at most 5000 characters")
     private String description;
 
-    private String status;
+    private Task.TaskStatus status;
 
-    private String priority;
+    private Task.TaskPriority priority;
 
     private Long assigneeId;
 
