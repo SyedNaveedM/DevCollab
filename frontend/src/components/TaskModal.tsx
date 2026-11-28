@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { X, MessageSquare, Calendar, User, Flag, Trash2, Edit3, Check, Loader2 } from 'lucide-react'
 import type { Task, Project } from '../types'
-import { useComments, useAddComment, useUpdateTask, useDeleteTask } from '../hooks/useApi'
+import { useComments, useAddComment, useUpdateTask, useDeleteTask, useTasks } from '../hooks/useApi'
 import { useAppSelector } from '../store'
 import { format, parseISO } from 'date-fns'
 
@@ -21,8 +21,10 @@ interface TaskModalProps {
   onClose: () => void
 }
 
-export default function TaskModal({ task, project, onClose }: TaskModalProps) {
+export default function TaskModal({ task: openedTask, project, onClose }: TaskModalProps) {
   const user = useAppSelector((s) => s.auth.user)
+  const { data: tasks } = useTasks(project.id)
+  const task = tasks?.find((t) => t.id === openedTask.id) ?? openedTask
   const [editMode, setEditMode] = useState(false)
   const [editData, setEditData] = useState({ title: task.title, description: task.description || '', status: task.status, priority: task.priority })
   const [newComment, setNewComment] = useState('')
@@ -85,7 +87,11 @@ export default function TaskModal({ task, project, onClose }: TaskModalProps) {
                 <button onClick={() => setEditMode(false)} className="btn-ghost py-1.5 px-3 text-sm">Cancel</button>
               </>
             ) : (
-              <button onClick={() => setEditMode(true)} className="btn-secondary flex items-center gap-1 py-1.5 px-3 text-sm">
+              <button onClick={() => {
+                        setEditData({ title: task.title, description: task.description || '', status: task.status, priority: task.priority })
+                        setEditMode(true)
+                      }}
+                      className="btn-secondary flex items-center gap-1 py-1.5 px-3 text-sm">
                 <Edit3 size={14} /> Edit
               </button>
             )}
