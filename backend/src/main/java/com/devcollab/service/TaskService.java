@@ -36,7 +36,8 @@ public class TaskService {
     private final SimpMessagingTemplate messagingTemplate;
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> getProjectTasks(Long projectId) {
+    public List<TaskResponse> getProjectTasks(Long projectId, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
         return taskRepository.findByProjectIdOrderByPositionAsc(projectId)
                 .stream()
                 .map(this::mapToResponse)
@@ -45,7 +46,8 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public Page<TaskResponse> getProjectTasksPaged(Long projectId, Task.TaskStatus status, Task.TaskPriority priority,
-                                                    Long assigneeId, int page, int size) {
+                                                    Long assigneeId, int page, int size, Long userId) {
+        projectAccess.ensureMember(projectId, userId);
         Pageable pageable = PageRequest.of(page, size, Sort.by("position").ascending());
         return taskRepository.findByProjectIdWithFilters(projectId, status, priority, assigneeId, pageable)
                 .map(this::mapToResponse);

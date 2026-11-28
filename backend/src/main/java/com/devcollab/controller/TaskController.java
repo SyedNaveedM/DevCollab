@@ -27,8 +27,10 @@ public class TaskController {
     private final UserService userService;
 
     @GetMapping
-    public ResponseEntity<List<TaskResponse>> getProjectTasks(@PathVariable Long projectId) {
-        return ResponseEntity.ok(taskService.getProjectTasks(projectId));
+    public ResponseEntity<List<TaskResponse>> getProjectTasks(@PathVariable Long projectId,
+                                                              @AuthenticationPrincipal UserDetails userDetails) {
+        User user = userService.getUserEntityByEmail(userDetails.getUsername());
+        return ResponseEntity.ok(taskService.getProjectTasks(projectId, user.getId()));
     }
 
     @GetMapping("/paged")
@@ -38,8 +40,11 @@ public class TaskController {
             @RequestParam(required = false) Task.TaskPriority priority,
             @RequestParam(required = false) Long assigneeId,
             @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must not be negative") int page,
-            @RequestParam(defaultValue = "20") @Min(value = 1, message = "size must be at least 1") int size) {
-        return ResponseEntity.ok(taskService.getProjectTasksPaged(projectId, status, priority, assigneeId, page, size));
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "size must be at least 1") int size,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        User user = userService.getUserEntityByEmail(userDetails.getUsername());
+        return ResponseEntity.ok(taskService.getProjectTasksPaged(
+                projectId, status, priority, assigneeId, page, size, user.getId()));
     }
 
     @GetMapping("/{taskId}")
