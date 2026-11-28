@@ -2,10 +2,12 @@ package com.devcollab.controller;
 
 import com.devcollab.dto.request.TaskRequest;
 import com.devcollab.dto.response.TaskResponse;
+import com.devcollab.entity.Task;
 import com.devcollab.entity.User;
 import com.devcollab.service.TaskService;
 import com.devcollab.service.UserService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -32,11 +34,11 @@ public class TaskController {
     @GetMapping("/paged")
     public ResponseEntity<Page<TaskResponse>> getProjectTasksPaged(
             @PathVariable Long projectId,
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String priority,
+            @RequestParam(required = false) Task.TaskStatus status,
+            @RequestParam(required = false) Task.TaskPriority priority,
             @RequestParam(required = false) Long assigneeId,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(defaultValue = "0") @Min(value = 0, message = "page must not be negative") int page,
+            @RequestParam(defaultValue = "20") @Min(value = 1, message = "size must be at least 1") int size) {
         return ResponseEntity.ok(taskService.getProjectTasksPaged(projectId, status, priority, assigneeId, page, size));
     }
 

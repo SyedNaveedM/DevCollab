@@ -20,7 +20,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -45,15 +44,10 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public Page<TaskResponse> getProjectTasksPaged(Long projectId, String status, String priority,
+    public Page<TaskResponse> getProjectTasksPaged(Long projectId, Task.TaskStatus status, Task.TaskPriority priority,
                                                     Long assigneeId, int page, int size) {
-        Task.TaskStatus taskStatus = StringUtils.hasText(status) ?
-                Task.TaskStatus.valueOf(status.toUpperCase()) : null;
-        Task.TaskPriority taskPriority = StringUtils.hasText(priority) ?
-                Task.TaskPriority.valueOf(priority.toUpperCase()) : null;
-
         Pageable pageable = PageRequest.of(page, size, Sort.by("position").ascending());
-        return taskRepository.findByProjectIdWithFilters(projectId, taskStatus, taskPriority, assigneeId, pageable)
+        return taskRepository.findByProjectIdWithFilters(projectId, status, priority, assigneeId, pageable)
                 .map(this::mapToResponse);
     }
 
