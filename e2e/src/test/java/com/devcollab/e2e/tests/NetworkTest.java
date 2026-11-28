@@ -10,6 +10,7 @@ import com.devcollab.e2e.support.BaseTest;
 import com.devcollab.e2e.support.TestData;
 import com.devcollab.e2e.support.TestUser;
 import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Route;
 import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.DisplayName;
@@ -209,6 +210,41 @@ class NetworkTest extends BaseTest {
         assertThat(toast("Failed to delete task")).isVisible();
         assertThat(modal.root).isVisible();
         assertTrue(db.taskById(taskId).isPresent());
+    }
+
+    @ParameterizedTest(name = "NET-09: When {0} mid-session, the app keeps working and recovers once the connection is back")
+    @ValueSource(strings = {"the backend goes down", "the browser goes offline"})
+    void connectionLostMidSession(String failure) {
+        TestUser user = registerUser();
+        String projectName = TestData.newProjectName();
+        long projectId = api.as(user).createProject(projectName, null).get("id").asLong();
+        openLoggedInAs(user);
+        List<String> pageErrors = new CopyOnWriteArrayList<>();
+        page.onPageError(pageErrors::add);
+        DashboardPage dashboard = new DashboardPage(page).open();
+        assertThat(dashboard.projectCard(projectId)).isVisible();
+        boolean backendDown = failure.contains("backend");
+
+        if (backendDown) {
+            page.route("**/api/**", route -> fulfillError(route, 502));
+        } else {
+            context.setOffline(true);
+        }
+        dashboard.projectCard(projectId).click();
+
+        ProjectPage project = new ProjectPage(page);
+        assertThat(project.notFound).isVisible();
+        assertThat(new Sidebar(page).signOutButton).isVisible();
+        assertEquals(List.of(), pageErrors, "the page threw uncaught errors");
+
+        if (backendDown) {
+            page.unroute("**/api/**");
+        } else {
+            context.setOffline(false);
+        }
+        page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Dashboard")).first().click();
+        dashboard.projectCard(projectId).click();
+        assertThat(project.title).hasText(projectName);
     }
 
     private long createTask(TestUser user, long projectId, String title) {
