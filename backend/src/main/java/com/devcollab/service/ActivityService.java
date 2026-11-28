@@ -5,9 +5,7 @@ import com.devcollab.entity.Project;
 import com.devcollab.entity.User;
 import com.devcollab.repository.ActivityLogRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -16,8 +14,8 @@ public class ActivityService {
 
     private final ActivityLogRepository activityLogRepository;
 
-    @Async
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    // Joins the caller's transaction so the log row is committed together with the entity it refers to.
+    @Transactional
     public void log(String action, String entityType, Long entityId, String entityName, User actor, Project project) {
         ActivityLog log = ActivityLog.builder()
                 .action(action)

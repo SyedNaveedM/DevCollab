@@ -4,6 +4,7 @@ import { ArrowLeft, Kanban, List, MessageSquare, Activity, Sparkles, Users, Load
 import { useProject, useTasks } from '../hooks/useApi'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { useQueryClient } from '@tanstack/react-query'
+import { parseISO } from 'date-fns'
 import KanbanBoard from '../components/KanbanBoard'
 import ChatPanel from '../components/ChatPanel'
 import AIPanel from '../components/AIPanel'
@@ -166,7 +167,7 @@ export default function ProjectPage() {
                     </td>
                     <td className="px-4 py-3 text-right hidden lg:table-cell">
                       {task.dueDate ? (
-                        <span className="text-xs text-gray-400">{new Date(task.dueDate).toLocaleDateString()}</span>
+                        <span className="text-xs text-gray-400">{parseISO(task.dueDate).toLocaleDateString()}</span>
                       ) : <span className="text-gray-600 text-xs">—</span>}
                     </td>
                   </tr>

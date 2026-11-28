@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import {
   DndContext, DragEndEvent, DragOverEvent, DragStartEvent,
-  PointerSensor, useSensor, useSensors, DragOverlay, closestCorners
+  PointerSensor, useSensor, useSensors, DragOverlay, closestCorners, useDroppable
 } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -10,6 +10,7 @@ import type { Task, TaskStatus } from '../types'
 import { useUpdateTask, useCreateTask } from '../hooks/useApi'
 import { useQueryClient } from '@tanstack/react-query'
 import toast from 'react-hot-toast'
+import { parseISO } from 'date-fns'
 
 const COLUMNS: { id: TaskStatus; label: string; color: string; icon: React.ElementType }[] = [
   { id: 'TODO', label: 'To Do', color: 'border-gray-600', icon: Clock },
@@ -50,7 +51,7 @@ function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
         <div className="flex items-center gap-2">
           {task.dueDate && (
             <span className="flex items-center gap-1 text-xs text-gray-500">
-              <Calendar size={10} /> {new Date(task.dueDate).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
+              <Calendar size={10} /> {parseISO(task.dueDate).toLocaleDateString('en', { month: 'short', day: 'numeric' })}
             </span>
           )}
           {task.assignee ? (
@@ -66,6 +67,11 @@ function TaskCard({ task, onClick }: { task: Task; onClick: () => void }) {
       </div>
     </div>
   )
+}
+
+function DroppableColumn({ id, className, children }: { id: TaskStatus; className: string; children: React.ReactNode }) {
+  const { setNodeRef } = useDroppable({ id })
+  return <div ref={setNodeRef} id={id} className={className}>{children}</div>
 }
 
 interface KanbanBoardProps {
@@ -115,10 +121,12 @@ export default function KanbanBoard({ tasks, projectId, onTaskClick }: KanbanBoa
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event
     setActiveTask(null)
-    if (!over) return
-
-    const task = localTasks.find((t) => t.id === active.id)
-    if (!task) return
+    // handleDragOver already moved the card locally, so compare with the server's copy of the task.
+    const task = tasks.find((t) => t.id === active.id)
+    if (!over || !task) {
+      setLocalTasks(tasks)
+      return
+    }
 
     const columnStatus = COLUMNS.find((c) => c.id === over.id)?.id || task.status
     const overTask = localTasks.find((t) => t.id === over.id)
@@ -126,6 +134,8 @@ export default function KanbanBoard({ tasks, projectId, onTaskClick }: KanbanBoa
 
     if (task.status !== newStatus) {
       updateTask.mutate({ taskId: task.id, data: { ...task, status: newStatus } })
+    } else {
+      setLocalTasks(tasks)
     }
   }
 
@@ -144,8 +154,8 @@ export default function KanbanBoard({ tasks, projectId, onTaskClick }: KanbanBoa
           const colTasks = getColumnTasks(col.id)
           const ColIcon = col.icon
           return (
-            <div key={col.id} id={col.id}
-                 className={`kanban-column flex flex-col border-t-2 ${col.color}`}>
+            <DroppableColumn key={col.id} id={col.id}
+                             className={`kanban-column flex flex-col border-t-2 ${col.color}`}>
               {/* Column header */}
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
@@ -191,7 +201,7 @@ export default function KanbanBoard({ tasks, projectId, onTaskClick }: KanbanBoa
                   <p className="text-xs text-gray-600 text-center">Drop tasks here</p>
                 </div>
               )}
-            </div>
+            </DroppableColumn>
           )
         })}
       </div>
