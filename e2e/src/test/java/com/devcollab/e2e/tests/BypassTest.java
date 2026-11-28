@@ -2,6 +2,7 @@ package com.devcollab.e2e.tests;
 
 import com.devcollab.e2e.pages.DashboardPage;
 import com.devcollab.e2e.pages.KanbanBoard;
+import com.devcollab.e2e.pages.MembersPanel;
 import com.devcollab.e2e.pages.ProjectPage;
 import com.devcollab.e2e.pages.RegisterPage;
 import com.devcollab.e2e.pages.TaskModal;
@@ -204,6 +205,91 @@ class BypassTest extends BaseTest {
         assertThat(toast("Failed to create task")).isVisible();
         assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
         assertEquals(400, response.status(), "an impossible date is a client error, not a server error");
+    }
+
+    @Test
+    @DisplayName("BYP-08: A task assigned to a user outside the project is rejected with 400")
+    void createTaskAssignedToOutsider() {
+        TestUser owner = registerUser();
+        TestUser outsider = registerUser();
+        long projectId = createProject(owner);
+
+        Response response = addTaskWithAssignee(owner, projectId, outsider.id());
+
+        assertEquals(400, response.status());
+        assertEquals("Assignee must be a member of this project", Api.body(response.text()).get("message").asText());
+        assertThat(toast("Failed to create task")).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+    }
+
+    @Test
+    @DisplayName("BYP-08: A task assigned to a user that does not exist is rejected with 404")
+    void createTaskAssignedToMissingUser() {
+        TestUser owner = registerUser();
+        long projectId = createProject(owner);
+
+        Response response = addTaskWithAssignee(owner, projectId, 999_999_999L);
+
+        assertEquals(404, response.status());
+        assertThat(toast("Failed to create task")).isVisible();
+        assertEquals(0, db.count("SELECT COUNT(*) FROM tasks WHERE project_id = ?", projectId));
+    }
+
+    @Test
+    @DisplayName("BYP-10: With the invite form's email check removed, a malformed email gets a clean 404 and adds no one")
+    void inviteWithoutHtmlValidation() {
+        TestUser owner = registerUser();
+        long projectId = createProject(owner);
+        openLoggedInAs(owner);
+        new ProjectPage(page).open(projectId).openTab("Members");
+        MembersPanel members = new MembersPanel(page);
+        members.inviteMemberButton.click();
+        stripHtmlValidation(members.emailInput);
+        members.emailInput.fill("not-an-email");
+
+        Response response = waitForApi("POST", "/projects/" + projectId + "/invite", members.inviteButton::click);
+
+        assertEquals(404, response.status());
+        assertThat(toast("No user found with email: not-an-email")).isVisible();
+        assertEquals(1, db.membersOf(projectId).size());
+    }
+
+    @Test
+    @DisplayName("BYP-10: An invite request with no email field gets a client error, not a server error")
+    void inviteWithoutEmailField() {
+        TestUser owner = registerUser();
+        long projectId = createProject(owner);
+
+        APIResponse response = api.as(owner).post("/projects/" + projectId + "/invite", Map.of());
+
+        assertTrue(response.status() >= 400 && response.status() < 500, "expected a 4xx but got " + response.status());
+        assertEquals(1, db.membersOf(projectId).size());
+    }
+
+    @Test
+    @DisplayName("BYP-11: A 100 KB comment sent in place of a short one is stored in full")
+    void oversizedCommentRewrittenInFlight() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        String taskTitle = TestData.newTaskTitle();
+        long taskId = api.as(user).createTask(projectId, Map.of("title", taskTitle)).get("id").asLong();
+        TaskModal modal = openTask(user, projectId, taskTitle);
+        String longComment = "x".repeat(100_000);
+        rewriteJson("POST", "/tasks/" + taskId + "/comments", body -> body.put("content", longComment));
+
+        Response response = waitForApi("POST", "/tasks/" + taskId + "/comments", () -> modal.postComment("Short"));
+
+        assertEquals(201, response.status());
+        List<Map<String, Object>> comments = db.commentsOf(taskId);
+        assertEquals(1, comments.size());
+        assertEquals(longComment.length(), ((String) comments.get(0).get("content")).length());
+    }
+
+    private Response addTaskWithAssignee(TestUser owner, long projectId, long assigneeId) {
+        KanbanBoard board = openBoard(owner, projectId);
+        rewriteJson("POST", "/projects/" + projectId + "/tasks", body -> body.put("assigneeId", assigneeId));
+        return waitForApi("POST", "/projects/" + projectId + "/tasks",
+                () -> board.addTask("TODO", TestData.newTaskTitle()));
     }
 
     private long createProject(TestUser user) {
