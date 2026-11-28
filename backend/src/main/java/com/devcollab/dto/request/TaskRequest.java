@@ -10,10 +10,10 @@ import java.time.LocalDate;
 @Data
 public class TaskRequest {
     @NotBlank(message = "Task title is required")
-    @Size(min = 2, max = 500)
+    @Size(min = 2, max = 500, message = "Task title must be between 2 and 500 characters")
     private String title;
 
-    @Size(max = 5000)
+    @Size(max = 5000, message = "Task description must be at most 5000 characters")
     private String description;
 
     private String status;
