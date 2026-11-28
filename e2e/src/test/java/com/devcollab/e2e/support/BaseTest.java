@@ -7,8 +7,10 @@ import com.microsoft.playwright.APIRequestContext;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.AriaRole;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -67,6 +69,14 @@ public abstract class BaseTest {
         context.close();
         context = browser.newContext(contextOptions().setStorageState(storageStateFor(user)));
         page = context.newPage();
+    }
+
+    protected Locator toast(String text) {
+        return page.getByRole(AriaRole.STATUS).filter(new Locator.FilterOptions().setHasText(text));
+    }
+
+    protected String savedAuth() {
+        return (String) page.evaluate("() => localStorage.getItem('devcollab_auth')");
     }
 
     private static Browser.NewContextOptions contextOptions() {
