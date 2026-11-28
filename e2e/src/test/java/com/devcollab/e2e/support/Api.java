@@ -81,10 +81,14 @@ public class Api {
     }
 
     public static JsonNode body(APIResponse response) {
+        return body(response.text());
+    }
+
+    public static JsonNode body(String json) {
         try {
-            return JSON.readTree(response.text());
+            return JSON.readTree(json);
         } catch (JsonProcessingException e) {
-            throw new IllegalStateException("Response is not JSON: " + response.text(), e);
+            throw new IllegalStateException("Response is not JSON: " + json, e);
         }
     }
 
