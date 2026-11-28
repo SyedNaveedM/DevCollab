@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import axios from 'axios'
 import { Link, useNavigate } from 'react-router-dom'
 import { Code2, Mail, Lock, Eye, EyeOff, ArrowRight } from 'lucide-react'
 import { useAppDispatch } from '../store'
@@ -6,6 +7,16 @@ import { setCredentials } from '../store/authSlice'
 import { authApi } from '../api'
 import { queryClient } from '../main'
 import toast from 'react-hot-toast'
+
+// Only the server knows whether the credentials were wrong; a failed request says nothing about the password.
+function loginErrorMessage(err: unknown): string {
+  if (axios.isAxiosError(err)) {
+    if (!err.response) return 'Cannot reach the server. Check your connection and try again.'
+    const message = (err.response.data as { message?: string } | undefined)?.message
+    if (message) return message
+  }
+  return 'Something went wrong on our side. Please try again.'
+}
 
 export default function LoginPage() {
   const dispatch = useAppDispatch()
@@ -26,8 +37,7 @@ export default function LoginPage() {
       
       navigate('/dashboard')
     } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } }
-      toast.error(error.response?.data?.message || 'Invalid credentials')
+      toast.error(loginErrorMessage(err))
     } finally {
       setLoading(false)
     }
