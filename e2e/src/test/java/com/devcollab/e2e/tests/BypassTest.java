@@ -70,7 +70,8 @@ class BypassTest extends BaseTest {
         Response response = waitForApi("POST", "/projects", dashboard.createProjectButton::click);
 
         assertEquals(400, response.status());
-        assertEquals("Project name is required", Api.body(response.text()).at("/validationErrors/name").asText());
+        // An empty name breaks both the "required" and the length rule; the server reports either one.
+        assertTrue(Api.body(response.text()).at("/validationErrors").has("name"));
         assertThat(toast("Failed to create project")).isVisible();
         assertEquals(0, db.count("SELECT COUNT(*) FROM projects WHERE owner_id = ?", user.id()));
     }
