@@ -1,7 +1,11 @@
 package com.devcollab.e2e.tests;
 
+import com.devcollab.e2e.pages.DashboardPage;
 import com.devcollab.e2e.pages.LoginPage;
+import com.devcollab.e2e.pages.ProjectPage;
+import com.devcollab.e2e.pages.Sidebar;
 import com.devcollab.e2e.support.BaseTest;
+import com.devcollab.e2e.support.TestData;
 import com.devcollab.e2e.support.TestUser;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Route;
@@ -12,10 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
@@ -49,6 +57,87 @@ class NetworkTest extends BaseTest {
         login.login(user.email(), user.password());
 
         assertLoginFailedCleanly(login);
+    }
+
+    @Test
+    @DisplayName("NET-03: When the project list fails to load, the dashboard does not claim there are no projects [B8]")
+    void dashboardWhenProjectListFails() {
+        TestUser user = registerUser();
+        createProject(user);
+        openLoggedInAs(user);
+        AtomicInteger failures = new AtomicInteger();
+        onApi("GET", "/projects", route -> {
+            failures.incrementAndGet();
+            fulfillError(route, 500);
+        });
+
+        DashboardPage dashboard = new DashboardPage(page).open();
+
+        // The app retries a failed query once, so wait for both attempts before judging what the page shows.
+        page.waitForCondition(() -> failures.get() >= 2);
+        page.waitForTimeout(500);
+        assertThat(dashboard.greeting).isVisible();
+        assertThat(dashboard.emptyState).isHidden();
+    }
+
+    @Test
+    @DisplayName("NET-04: When creating a project fails, an error is shown and the form keeps what was typed")
+    void createProjectWhenRequestFails() {
+        TestUser user = registerUser();
+        openLoggedInAs(user);
+        DashboardPage dashboard = new DashboardPage(page).open();
+        onApi("POST", "/projects", Route::abort);
+        String name = TestData.newProjectName();
+
+        dashboard.createProject(name, "Kept description");
+
+        assertThat(toast("Failed to create project")).isVisible();
+        assertThat(dashboard.projectModal).isVisible();
+        assertThat(dashboard.projectNameInput).hasValue(name);
+        assertThat(dashboard.projectDescriptionInput).hasValue("Kept description");
+        assertEquals(0, db.count("SELECT COUNT(*) FROM projects WHERE owner_id = ?", user.id()));
+    }
+
+    @Test
+    @DisplayName("NET-05: Double-clicking Create Project on a slow connection creates the project only once [B18]")
+    void createProjectOnSlowConnection() {
+        TestUser user = registerUser();
+        openLoggedInAs(user);
+        DashboardPage dashboard = new DashboardPage(page).open();
+        List<Route> held = new CopyOnWriteArrayList<>();
+        onApi("POST", "/projects", held::add);
+        dashboard.newProjectButton.click();
+        dashboard.projectNameInput.fill(TestData.newProjectName());
+
+        dashboard.createProjectButton.dblclick();
+
+        assertThat(dashboard.createProjectButton).isDisabled();
+        assertThat(dashboard.createProjectButton).hasText("Creating...");
+        page.waitForTimeout(500);
+        held.forEach(Route::resume);
+        assertThat(dashboard.projectModal).isHidden();
+        assertEquals(1, db.count("SELECT COUNT(*) FROM projects WHERE owner_id = ?", user.id()),
+                "projects created by one double-click (" + held.size() + " create requests sent)");
+    }
+
+    @Test
+    @DisplayName("NET-08: When the project lookup returns 404, the project page says the project was not found")
+    void projectPageWhenProjectIsMissing() {
+        TestUser user = registerUser();
+        long projectId = createProject(user);
+        openLoggedInAs(user);
+        onApi("GET", "/projects/" + projectId, route -> route.fulfill(new Route.FulfillOptions()
+                .setStatus(404).setContentType("application/json")
+                .setBody("{\"status\":404,\"message\":\"Project not found with id: " + projectId + "\"}")));
+
+        ProjectPage project = new ProjectPage(page).open(projectId);
+
+        assertThat(project.notFound).isVisible();
+        assertThat(new Sidebar(page).signOutButton).isVisible();
+    }
+
+    private long createProject(TestUser user) {
+        return api.as(user).createProject(TestData.newProjectName(), null).get("id").asLong();
     }
 
     private void assertLoginFailedCleanly(LoginPage login) {
