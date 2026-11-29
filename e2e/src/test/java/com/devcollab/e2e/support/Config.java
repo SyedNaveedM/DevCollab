@@ -3,9 +3,7 @@ package com.devcollab.e2e.support;
 public final class Config {
 
     public static final String BASE_URL = get("E2E_BASE_URL", "http://localhost:3000");
-    public static final Device DEVICE = Device.fromName(get("E2E_DEVICE", ""));
-    // A phone profile runs in the engine that phone actually uses.
-    public static final String BROWSER = DEVICE != null ? DEVICE.browser : get("E2E_BROWSER", "chromium");
+    public static final String BROWSER = get("E2E_BROWSER", "chromium");
     public static final boolean HEADLESS = Boolean.parseBoolean(get("E2E_HEADLESS", "true"));
 
     public static final String DB_URL = "jdbc:postgresql://"

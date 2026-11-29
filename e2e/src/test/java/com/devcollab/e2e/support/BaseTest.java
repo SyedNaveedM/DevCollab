@@ -109,8 +109,7 @@ public abstract class BaseTest {
     }
 
     private static Browser.NewContextOptions contextOptions() {
-        Browser.NewContextOptions options = new Browser.NewContextOptions().setBaseURL(Config.BASE_URL);
-        return Config.DEVICE != null ? Config.DEVICE.applyTo(options) : options;
+        return new Browser.NewContextOptions().setBaseURL(Config.BASE_URL);
     }
 
     private static BrowserType browserType() {
