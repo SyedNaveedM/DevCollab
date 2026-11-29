@@ -109,7 +109,8 @@ public abstract class BaseTest {
     }
 
     private static Browser.NewContextOptions contextOptions() {
-        return new Browser.NewContextOptions().setBaseURL(Config.BASE_URL);
+        // Full HD, so the whole Kanban board fits on screen and drags never happen at a scrolling edge.
+        return new Browser.NewContextOptions().setBaseURL(Config.BASE_URL).setViewportSize(1920, 1080);
     }
 
     private static BrowserType browserType() {

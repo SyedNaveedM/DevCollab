@@ -53,7 +53,7 @@ mvn test -DE2E_BROWSER=firefox            # Gecko (Firefox)
 mvn test -DE2E_BROWSER=webkit             # WebKit (Safari)
 ```
 
-Tests run at a desktop window size (1280×720). DevCollab is a desktop web app, so phones are not tested.
+Tests run in a Full HD desktop window (1920×1080), so the whole Kanban board fits on screen. DevCollab is a desktop web app, so phones are not tested.
 
 ## Configuration
 

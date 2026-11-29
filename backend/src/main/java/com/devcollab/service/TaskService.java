@@ -16,7 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +33,7 @@ public class TaskService {
     private final CommentRepository commentRepository;
     private final ActivityService activityService;
     private final ProjectAccessService projectAccess;
-    private final SimpMessagingTemplate messagingTemplate;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public List<TaskResponse> getProjectTasks(Long projectId, Long userId) {
@@ -83,8 +83,7 @@ public class TaskService {
         taskRepository.save(task);
 
         TaskResponse response = mapToResponse(task);
-        messagingTemplate.convertAndSend("/topic/projects/" + projectId,
-                new WebSocketEvent("TASK_CREATED", response));
+        events.publishEvent(new TaskChangedEvent(projectId, "TASK_CREATED", response));
 
         activityService.log("CREATED", "TASK", task.getId(), task.getTitle(), reporter, project);
         return response;
@@ -109,8 +108,7 @@ public class TaskService {
         taskRepository.save(task);
 
         TaskResponse response = mapToResponse(task);
-        messagingTemplate.convertAndSend("/topic/projects/" + task.getProject().getId(),
-                new WebSocketEvent("TASK_UPDATED", response));
+        events.publishEvent(new TaskChangedEvent(task.getProject().getId(), "TASK_UPDATED", response));
 
         activityService.log("UPDATED", "TASK", task.getId(), task.getTitle(), findUser(userId), task.getProject());
         return response;
@@ -121,8 +119,7 @@ public class TaskService {
         projectAccess.ensureMember(projectId, userId);
         Task task = findTaskInProject(projectId, taskId);
         taskRepository.delete(task);
-        messagingTemplate.convertAndSend("/topic/projects/" + projectId,
-                new WebSocketEvent("TASK_DELETED", taskId));
+        events.publishEvent(new TaskChangedEvent(projectId, "TASK_DELETED", taskId));
 
         activityService.log("DELETED", "TASK", task.getId(), task.getTitle(), findUser(userId), task.getProject());
     }
@@ -170,7 +167,4 @@ public class TaskService {
                 .updatedAt(task.getUpdatedAt())
                 .build();
     }
-
-    // Inner class for WebSocket events
-    public record WebSocketEvent(String type, Object payload) {}
 }
