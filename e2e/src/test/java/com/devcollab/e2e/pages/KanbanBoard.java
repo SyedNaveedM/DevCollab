@@ -57,10 +57,14 @@ public class KanbanBoard {
     private void drag(Locator source, Locator target) {
         BoundingBox from = source.boundingBox();
         BoundingBox to = target.boundingBox();
+        // The Done column runs past the right edge of a 1280px window. Aim at the part of the target that is on
+        // screen, as a user would; Firefox ignores mouse events outside the window, unlike Chromium.
+        double right = Math.min(to.x + to.width, page.viewportSize().width);
+        double toX = (to.x + right) / 2;
         page.mouse().move(from.x + from.width / 2, from.y + from.height / 2);
         page.mouse().down();
         page.mouse().move(from.x + from.width / 2 + 10, from.y + from.height / 2 + 10, new Mouse.MoveOptions().setSteps(5));
-        page.mouse().move(to.x + to.width / 2, to.y + to.height / 2, new Mouse.MoveOptions().setSteps(20));
+        page.mouse().move(toX, to.y + to.height / 2, new Mouse.MoveOptions().setSteps(20));
         page.mouse().up();
     }
 }

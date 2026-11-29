@@ -40,6 +40,21 @@ mvn test -DE2E_HEADLESS=false             # watch the browser
 
 Results are written to `target/surefire-reports/`. Failing tests save a full-page screenshot to `target/screenshots/`.
 
+## Other browsers
+
+The same tests run on all three desktop browser engines. Install the extra engines once:
+
+```bash
+mvn test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install firefox webkit"
+```
+
+```bash
+mvn test -DE2E_BROWSER=firefox            # Gecko (Firefox)
+mvn test -DE2E_BROWSER=webkit             # WebKit (Safari)
+```
+
+Tests run at a desktop window size (1280×720). DevCollab is a desktop web app, so phones are not tested.
+
 ## Configuration
 
 Set as `-D` options or environment variables.
@@ -57,6 +72,7 @@ Set as `-D` options or environment variables.
 ```
 src/test/java/com/devcollab/e2e/
   support/    BaseTest (browser, API and DB per test class), Api, Db, Config, TestData, TestUser
+  pages/      page objects for the app's screens
   tests/      one test class per testing type, or a package when a type needs several classes
 ```
 
