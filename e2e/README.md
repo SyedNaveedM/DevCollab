@@ -40,9 +40,9 @@ mvn test -DE2E_HEADLESS=false             # watch the browser
 
 Results are written to `target/surefire-reports/`. Failing tests save a full-page screenshot to `target/screenshots/`.
 
-## Other browsers and phones
+## Other browsers
 
-The same tests run on every target. Install the extra engines once:
+The same tests run on all three desktop browser engines. Install the extra engines once:
 
 ```bash
 mvn test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.classpathScope=test -Dexec.args="install firefox webkit"
@@ -51,11 +51,9 @@ mvn test-compile exec:java -Dexec.mainClass=com.microsoft.playwright.CLI -Dexec.
 ```bash
 mvn test -DE2E_BROWSER=firefox            # Gecko (Firefox)
 mvn test -DE2E_BROWSER=webkit             # WebKit (Safari)
-mvn test -DE2E_DEVICE=pixel5              # Pixel 5 screen, touch and user agent, on Chromium
-mvn test -DE2E_DEVICE=iphone12            # iPhone 12 screen, touch and user agent, on WebKit
 ```
 
-A device sets its own engine, so `E2E_BROWSER` is ignored when `E2E_DEVICE` is set. `MobileLayoutTest` only runs with a device and is skipped on desktop runs.
+Tests run at a desktop window size (1280×720). DevCollab is a desktop web app, so phones are not tested.
 
 ## Configuration
 
@@ -65,7 +63,6 @@ Set as `-D` options or environment variables.
 |---|---|
 | `E2E_BASE_URL` | `http://localhost:3000` |
 | `E2E_BROWSER` | `chromium` (also `firefox`, `webkit`) |
-| `E2E_DEVICE` | none (desktop); `pixel5` or `iphone12` |
 | `E2E_HEADLESS` | `true` |
 | `E2E_DB_HOST` / `E2E_DB_PORT` | `localhost` / `55432` |
 | `E2E_DB_USER` / `E2E_DB_PASSWORD` / `E2E_DB_NAME` | `devcollab` / `devcollab123` / `devcollab` |
@@ -74,7 +71,7 @@ Set as `-D` options or environment variables.
 
 ```
 src/test/java/com/devcollab/e2e/
-  support/    BaseTest (browser, API and DB per test class), Api, Db, Config, Device, TestData, TestUser
+  support/    BaseTest (browser, API and DB per test class), Api, Db, Config, TestData, TestUser
   pages/      page objects for the app's screens
   tests/      one test class per testing type, or a package when a type needs several classes
 ```
